@@ -66,6 +66,8 @@ nav.tabs button{flex:1;border:0;background:none;color:var(--mute);display:flex;f
 nav.tabs button[aria-selected=true]{color:var(--blue)}
 nav.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hide{display:none}
+.qty{margin-top:10px;font-size:13px;color:var(--mute)}.qty b{color:var(--ink)}
+.szt{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;font-variant-numeric:tabular-nums}.szt th,.szt td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.szt th:first-child,.szt td:first-child{text-align:left}.szt th{color:var(--mute);font-weight:600}
 </style></head><body><div class="wrap">
 <header><h1>Breakout Finder</h1><span class="asof" id="asof"></span></header>
 <div id="home"><section class="sum" id="sum"></section><section class="ctx" id="ctx"></section></div>
@@ -77,7 +79,7 @@ nav.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2
 <div id="settings" class="hide">
 <div class="panel"><h2>Position size</h2><div class="calc"><label>Trading capital (₹)<input id="cap" type="number" inputmode="numeric" value="500000" min="0"></label>
 <label>Risk per trade (%)<input id="risk" type="number" inputmode="decimal" value="1" step="0.25" min="0"></label></div>
-<p class="foot">Open any breakout card to see how many shares to buy so that hitting the stop-loss loses only this much of your capital.</p></div>
+<p class="foot">Quantity is worked out so that hitting the stop-loss loses only this % of your capital. It also shows on every breakout card.</p><div id="sztab"></div></div>
 <div class="panel"><h2>How the scan works</h2><div class="foot" id="how"></div></div>
 <div class="panel foot"><b>Not investment advice.</b> This is research to support your own decision. Claude is not a SEBI-registered advisor or research analyst. Prices are end-of-day from Yahoo Finance and may differ from your broker; check ASM/GSM lists and results dates before trading.</div></div>
 </div>
@@ -103,6 +105,8 @@ const take=D.breakouts.filter(x=>x.verdict==='Take').length;
 $('#sum').innerHTML=`<p class="lead">Breakouts today</p><div class="n">${D.breakouts.length}</div><div class="row"><div><b>${take}</b><span>pass 1:2 rule</span></div><div><b>${D.near.length}</b><span>near breakout</span></div><div><b>${D.missed.length}</b><span>missed</span></div></div>`;
 $('#ctx').innerHTML=`<p>${esc(D.meta.market)}</p><div class="sec">Leading (1 month): ${D.meta.lead.map(s=>`<span class="tag">${esc(s[0])} ${s[1]>0?'+':''}${s[1]}%</span>`).join('')}</div><div class="sec">Lagging: ${D.meta.lag.map(s=>`<span class="tag">${esc(s[0])} ${s[1]>0?'+':''}${s[1]}%</span>`).join('')}</div>`;
 $('#how').innerHTML=`Scanned ${D.meta.scanned} of ${D.meta.universe} stocks in Nifty 100 (Large), Midcap 150 (Mid) and Smallcap 250 (Small). Source: ${esc(D.meta.source)}.<br><br>A breakout must close above its highest close of the last 20 sessions or its 52-week high, on at least 1.5× the 20-day average volume, with the close above the 50-DMA, the 50-DMA above (or the 200-DMA flat or rising), RSI(14) of 55 or more, the close in the top third of the day's range, no more than 4% above the breakout level, and average daily traded value of ₹25 crore (Large and Mid) or ₹10 crore (Small).<br><br>Stop-loss is a fixed % below entry: 5% Large, 7% Mid, 8% Small. Target 1 is 2× the risk; Target 2 is 3× the risk or the 52-week high, whichever is lower. If the 52-week high sits below Target 1, the trade fails the 1:2 rule and is marked Watch. RSI above 75 is also Watch. Stocks more than 4% past the breakout go to Missed. ASM/GSM surveillance and results dates were not checked automatically.`;
+function qty(x){const c=+$('#cap').value||0,r=+$('#risk').value||0,risk=x.entry-x.sl;if(!c||!r||risk<=0)return null;const q=Math.floor(c*r/100/risk);return {q,inv:q*x.entry,risk:q*risk}}
+function qtyLine(x){const z=qty(x);if(!z)return 'Set your capital in Settings to see quantity';if(!z.q)return 'Capital too small for 1 share at this risk';return `Buy <b>${z.q.toLocaleString('en-IN')}</b> shares · ${inr(z.inv)} invested · ${inr(z.risk)} at risk`+(z.inv>(+$('#cap').value)?' · needs more than your capital':'')}
 function size(x){const c=+$('#cap').value||0,r=+$('#risk').value||0,risk=x.entry-x.sl;if(!c||!r||risk<=0)return '';const q=Math.floor(c*r/100/risk);return `<b>${q.toLocaleString('en-IN')} shares</b> ≈ ${inr(q*x.entry)} invested, ${inr(q*risk)} at risk`}
 function boCard(x){const lo=x.sl,hi=x.t2,p=v=>((v-lo)/(hi-lo)*100).toFixed(1)+'%';
 return `<article class="card${open.has(x.sym)?' open':''}" data-s="${esc(x.sym)}"><div class="top"><div class="av">${esc(x.sym.slice(0,2))}</div>
@@ -110,9 +114,10 @@ return `<article class="card${open.has(x.sym)?' open':''}" data-s="${esc(x.sym)}
 <div class="px">${inr(x.close)}<small>+${x.chg}% today</small></div></div>
 <div class="lv"><div>Entry<b>${inr(x.entry)}</b></div><div class="r">Stop-loss<b>${inr(x.sl)}</b></div><div class="t">Target 1<b>${inr(x.t1)}</b></div><div class="t">Target 2<b>${inr(x.t2)}</b></div></div>
 <div class="ladder" style="--e:${p(x.entry)}"><i style="left:${p(x.entry)}"></i><i style="left:${p(x.t1)}"></i></div>
+<div class="qty">${qtyLine(x)}</div>
 <div class="more"><div class="kv"><div>Breakout<b>${x.type==='52W'?'52-week high':'20-day high'} ${inr(x.level)}</b></div><div>Volume<b>${x.volx}× avg</b></div><div>RSI(14)<b>${x.rsi}</b></div>
 <div>Buy zone<b>${inr(x.entryLo)} – ${inr(x.entry)}</b></div><div>Risk : reward<b>1 : 2 / 1 : ${((x.t2-x.entry)/(x.entry-x.sl)).toFixed(1)}</b></div><div>Sector<b>${x.strength}</b></div></div>
-<p style="margin:0 0 8px">${esc(x.note)} Exit if a daily close falls below ${inr(x.sl)} (${x.slPct}% stop).</p><p style="margin:0" class="sz">${size(x)}</p>
+<p style="margin:0 0 8px">${esc(x.note)} Exit if a daily close falls below ${inr(x.sl)} (${x.slPct}% stop).</p>
 <button class="star" aria-pressed="${stars.has(x.sym)}" aria-label="Star ${esc(x.sym)}" data-star="${esc(x.sym)}">★</button></div></article>`}
 function nearCard(x){return `<article class="card" data-s="${esc(x.sym)}"><div class="top"><div class="av">${esc(x.sym.slice(0,2))}</div>
 <div><div class="nm">${esc(x.name)}</div><div class="sub">${esc(x.sym)} · ${capN[x.cap]} · ${esc(x.sector)}</div></div><div class="px">${inr(x.close)}<small style="color:var(--mute)">${x.dist}% below</small></div></div>
@@ -121,10 +126,11 @@ function nearCard(x){return `<article class="card" data-s="${esc(x.sym)}"><div c
 function missCard(x){return `<article class="card"><div class="top"><div class="av">${esc(x.sym.slice(0,2))}</div>
 <div><div class="nm">${esc(x.name)}</div><div class="sub">${esc(x.sym)} · ${capN[x.cap]} · ${esc(x.sector)}</div></div><div class="px">${inr(x.close)}<small>+${x.ext}% past level</small></div></div>
 <div class="lv" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div>Broke out at<b>${inr(x.level)}</b></div><div class="t">Retest zone<b>${inr(x.level)} – ${inr(x.level*1.02)}</b></div><div>Vol · RSI<b>${x.volx}× · ${x.rsi}</b></div></div></article>`}
+function szTable(){const rows=D.breakouts.filter(x=>x.verdict==='Take').map(x=>{const z=qty(x);return `<tr><td>${esc(x.sym)}</td><td>${inr(x.entry)}</td><td>${inr(x.sl)}</td><td>${z?z.q.toLocaleString('en-IN'):'–'}</td><td>${z?inr(z.inv):'–'}</td></tr>`}).join('');$('#sztab').innerHTML=rows?`<table class="szt"><thead><tr><th>Take</th><th>Entry</th><th>Stop</th><th>Qty</th><th>Invested</th></tr></thead><tbody>${rows}</tbody></table>`:''}
 const titles={bo:'Breakouts',near:'Near a breakout',missed:'Missed, wait for a retest',star:'My picks',set:'Settings'};
 function render(){document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
 const isSet=tab==='set';$('#settings').classList.toggle('hide',!isSet);$('#list').classList.toggle('hide',isSet);$('#filters').classList.toggle('hide',isSet);$('#home').classList.toggle('hide',tab!=='bo');$('#vt').textContent=titles[tab];
-document.querySelectorAll('[data-v]').forEach(c=>c.classList.toggle('hide',tab!=='bo'));if(isSet)return;
+document.querySelectorAll('[data-v]').forEach(c=>c.classList.toggle('hide',tab!=='bo'));if(isSet){szTable();return}
 const q=$('#q').value.trim().toLowerCase();const m=x=>(!q||(x.sym+' '+x.name+' '+x.sector).toLowerCase().includes(q))&&(!fc.size||fc.has(x.cap));
 let html='';
 if(tab==='bo'){const r=D.breakouts.filter(x=>m(x)&&(!fv.size||fv.has(x.verdict)));html=r.map(boCard).join('')}
