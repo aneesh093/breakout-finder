@@ -1,12 +1,12 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { TrendingUp, BellRing, Clock, Star, Settings, RefreshCw } from 'lucide-react';
+import { TrendingUp, BellRing, LifeBuoy, Star, Settings, RefreshCw } from 'lucide-react';
 import { cn, scanDate, scanTime } from '../lib/utils';
 import { useStore } from '../store';
 
 const NAV = [
     { to: '/', label: 'Breakouts', icon: TrendingUp },
+    { to: '/support', label: 'Support', icon: LifeBuoy },
     { to: '/near', label: 'Near', icon: BellRing },
-    { to: '/missed', label: 'Missed', icon: Clock },
     { to: '/picks', label: 'Picks', icon: Star },
     { to: '/settings', label: 'Settings', icon: Settings },
 ];

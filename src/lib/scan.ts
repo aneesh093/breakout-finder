@@ -1,12 +1,13 @@
 // Breakout scan of Nifty 100 + Midcap 150 + Smallcap 250.
 // Shared by the live server function (api/scan.ts) and the daily job (scripts/scan.ts).
 import universe from './universe.js';
-import type { Breakout, Cap, Missed, Near, ScanData } from './types.js';
+import type { Breakout, Cap, Missed, Near, ScanData, Support } from './types.js';
 
 type Bar = { t: number; h: number; l: number; c: number; v: number };
 type Metrics = {
     d: string; C: number; chg: number; hi20: number; hi52: number; volX: number; adv: number;
     s20: number; s50: number; s200: number; s200p: number; rsi: number; cp: number; r21: number; r5: number;
+    L: number; prevC: number; swingLow: number; hi20h: number;
 };
 
 const U = universe;
@@ -70,6 +71,7 @@ function metrics(b: Bar[]): Metrics | null {
         s20: sma(c, 20, n), s50: sma(c, 50, n), s200: sma(c, 200, n), s200p: sma(c, 200, n - 20),
         rsi: Math.round(rsi14(c) * 10) / 10, cp: H > L ? r2((C - L) / (H - L)) : 1,
         r21: r2((C / c[n - 21] - 1) * 100), r5: r2((C / c[n - 5] - 1) * 100),
+        L: r2(L), prevC: c[n - 1], swingLow: r2(Math.min(...b.slice(n - 30, n - 3).map((x) => x.l))), hi20h: r2(Math.max(...h.slice(n - 20, n))),
     };
 }
 
@@ -82,6 +84,37 @@ async function pool<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): P
 
 const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) / 2)]; };
 const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+
+/**
+ * Pullback to support in an uptrend: today's low touched the 20/50/200-DMA or the recent swing low (within 1.5%)
+ * and the close held above it (no more than 3% above), after a 3-15% pullback from the 20-day high, RSI 35-60.
+ * "Bounce" = closed up on the day in the upper half of its range.
+ */
+function supportSetup(sym: string, name: string, sector: string, x: Metrics & { cap: Cap }, ss: Breakout['strength']): Support | null {
+    const uptrend = x.C > x.s200 && (x.s50 > x.s200 || x.s200 >= x.s200p);
+    if (!uptrend) return null;
+    const pullback = (1 - x.C / x.hi20h) * 100;
+    if (pullback < 3 || pullback > 15 || x.rsi < 35 || x.rsi > 60) return null;
+    const levels: [Support['supportType'], number][] = [['20-DMA', x.s20], ['50-DMA', x.s50], ['200-DMA', x.s200], ['Swing low', x.swingLow]];
+    const held = levels.filter(([, v]) => x.L <= v * 1.015 && x.C >= v * 0.995 && x.C <= v * 1.03).sort((a, b) => b[1] - a[1]);
+    if (!held.length) return null;
+    const [supportType, lvl] = held[0];
+    const level = r2(lvl);
+    const bounce = x.C > x.prevC && x.cp >= 0.5;
+    const p = SL_PCT[x.cap], sl = r2(x.C * (1 - p)), risk = x.C - sl;
+    const t1 = r2(x.C + 2 * risk), res = x.hi52;
+    const valid = res >= t1;
+    const t2 = r2(Math.min(x.C + 3 * risk, Math.max(res, t1)));
+    let verdict: Support['verdict'] = 'Take', note: string;
+    if (!valid) { verdict = 'Watch'; note = `52-week high ₹${fmt(res)} sits below Target 1, so the 1:2 rule fails.`; }
+    else if (!bounce) { verdict = 'Watch'; note = `Holding the ${supportType} but no bounce yet. Wait for a green close in the top half of the day's range.`; }
+    else note = `Bounced off the ${supportType} (₹${fmt(level)}) with a green close.`;
+    const supGap = ((x.C - level) / x.C) * 100;
+    if (supGap < p * 100) note += ` A close below ₹${fmt(level)} would also break support, before the ${Math.round(p * 100)}% stop.`;
+    const rank = { '50-DMA': 1.5, '200-DMA': 1.5, 'Swing low': 1, '20-DMA': 0.75 }[supportType];
+    const score = rank + { Leading: 1.5, Neutral: 0.75, Lagging: 0 }[ss] + (bounce ? 1.5 : 0) + (valid ? 2 : 0) + (x.cap === 'M' ? 0.3 : 0) + Math.min(x.volX, 2) * 0.5;
+    return { sym, name, sector, cap: x.cap, close: x.C, chg: x.chg, supportType, support: level, aboveSupport: r2(supGap), pullback: r2(pullback), rsi: x.rsi, bounce, entry: x.C, sl, slPct: p * 100, t1, t2, res, valid, verdict, note, score: r2(score) };
+}
 
 export async function runScan(concurrency = 12): Promise<ScanData> {
     const tickers = [...U.map(([s]) => s + '.NS'), '^NSEI', '^NSEMDCP50'];
@@ -107,12 +140,15 @@ export async function runScan(concurrency = 12): Promise<ScanData> {
     const lead = new Set(sr.slice(0, 5).map((x) => x[0])), lag = new Set(sr.slice(-5).map((x) => x[0]));
     const strength = (sec: string) => (lead.has(sec) ? 'Leading' : lag.has(sec) ? 'Lagging' : 'Neutral') as Breakout['strength'];
 
-    const breakouts: Breakout[] = [], near: Near[] = [], missed: Missed[] = [];
+    const breakouts: Breakout[] = [], near: Near[] = [], missed: Missed[] = [], support: Support[] = [];
     for (const [s, x] of M) {
         if (x.d !== date) continue;
-        const trend = x.C > x.s50 && (x.s50 > x.s200 || x.s200 >= x.s200p * 0.995);
-        if (!trend || x.adv < MIN_ADV[x.cap]) continue;
+        if (x.adv < MIN_ADV[x.cap]) continue;
         const { name, sector } = INFO.get(s)!;
+        const sup = supportSetup(s, name, sector, x, strength(sector));
+        if (sup) support.push(sup);
+        const trend = x.C > x.s50 && (x.s50 > x.s200 || x.s200 >= x.s200p * 0.995);
+        if (!trend) continue;
         const major = x.C > x.hi52, st = x.C > x.hi20;
         if (major || st) {
             const level = major ? x.hi52 : x.hi20;
@@ -140,6 +176,7 @@ export async function runScan(concurrency = 12): Promise<ScanData> {
     }
     breakouts.sort((a, b) => Number(a.verdict !== 'Take') - Number(b.verdict !== 'Take') || b.score - a.score);
     near.sort((a, b) => a.dist - b.dist);
+    support.sort((a, b) => Number(a.verdict !== 'Take') - Number(b.verdict !== 'Take') || b.score - a.score);
 
     // Market context
     const nowIst = new Date(Date.now() + IST_MS);
@@ -163,6 +200,6 @@ export async function runScan(concurrency = 12): Promise<ScanData> {
             source: 'Yahoo Finance daily prices; Nifty index lists from niftyindices.com', market,
             lead: sr.slice(0, 3), lag: sr.slice(-3),
         },
-        breakouts, near, missed,
+        breakouts, near, missed, support,
     };
 }

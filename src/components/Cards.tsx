@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Star } from 'lucide-react';
-import type { Breakout, Missed, Near } from '../lib/types';
+import type { Breakout, Missed, Near, Support } from '../lib/types';
 import { CAP_NAME, cn, inr, positionSize } from '../lib/utils';
 import { useStore } from '../store';
 
@@ -66,6 +66,51 @@ export function BreakoutCard({ x }: { x: Breakout }) {
                     <dl className="grid grid-cols-3 gap-3 mb-3">
                         {[['Breakout', `${x.type === '52W' ? '52-week' : '20-day'} high ${inr(x.level)}`], ['Volume', `${x.volx}× avg`], ['RSI(14)', String(x.rsi)],
                           ['Buy zone', `${inr(x.entryLo)} – ${inr(x.entry)}`], ['Risk : reward', `1:2 / 1:${((x.t2 - x.entry) / (x.entry - x.sl)).toFixed(1)}`], ['Sector', x.strength]].map(([k, v]) => (
+                            <div key={k} className="min-w-0"><dt className="text-[11px] text-gray-400">{k}</dt><dd className="font-semibold text-xs">{v}</dd></div>
+                        ))}
+                    </dl>
+                    <p className="text-gray-600 dark:text-gray-300">{x.note} Exit if a daily close falls below {inr(x.sl)} ({x.slPct}% stop).</p>
+                    <div className="flex justify-end"><StarButton sym={x.sym} /></div>
+                </div>
+            )}
+        </article>
+    );
+}
+
+export function SupportCard({ x }: { x: Support }) {
+    const { capital, riskPct } = useStore();
+    const [open, setOpen] = useState(false);
+    const z = positionSize(x.entry, x.sl, capital, riskPct);
+    return (
+        <article className={cn(card, 'cursor-pointer')} onClick={() => setOpen((o) => !o)}>
+            <div className="flex items-center gap-3">
+                <Avatar sym={x.sym} />
+                <div className="min-w-0 flex-1">
+                    <p className="font-bold truncate">{x.name}
+                        <span className={cn('ml-2 align-middle text-[11px] font-bold px-2 py-0.5 rounded-full', x.verdict === 'Take' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200')}>{x.verdict}</span>
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{x.sym} · {CAP_NAME[x.cap]} · {x.sector}</p>
+                </div>
+                <div className="text-right shrink-0">
+                    <p className="font-bold tabular">{inr(x.close)}</p>
+                    <p className={cn('text-xs font-semibold', x.chg >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')}>{x.chg > 0 ? '+' : ''}{x.chg}%</p>
+                </div>
+            </div>
+            <p className="mt-3 text-xs"><span className="font-semibold text-blue-700 dark:text-blue-300">At {x.supportType} {inr(x.support)}</span><span className="text-gray-500"> · {x.aboveSupport}% above it · {x.pullback}% off the 20-day high · {x.bounce ? 'bounced today' : 'no bounce yet'}</span></p>
+            <div className="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-gray-50 dark:border-slate-800">
+                <Level label="Entry" value={x.entry} />
+                <Level label="Stop-loss" value={x.sl} tone="red" />
+                <Level label="Target 1" value={x.t1} tone="green" />
+                <Level label="Target 2" value={x.t2} tone="green" />
+            </div>
+            <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+                {!z ? 'Set your capital in Settings to see quantity' : z.qty === 0 ? 'Capital too small for 1 share at this risk' :
+                    <>Buy <b className="text-gray-900 dark:text-gray-100">{z.qty.toLocaleString('en-IN')}</b> shares · {inr(z.invested)} invested · {inr(z.atRisk)} at risk</>}
+            </p>
+            {open && (
+                <div className="mt-3 pt-3 border-t border-dashed border-gray-200 dark:border-slate-700 text-sm">
+                    <dl className="grid grid-cols-3 gap-3 mb-3">
+                        {[['RSI(14)', String(x.rsi)], ['52-week high', inr(x.res)], ['Risk : reward', `1:2 / 1:${((x.t2 - x.entry) / (x.entry - x.sl)).toFixed(1)}`]].map(([k, v]) => (
                             <div key={k} className="min-w-0"><dt className="text-[11px] text-gray-400">{k}</dt><dd className="font-semibold text-xs">{v}</dd></div>
                         ))}
                     </dl>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useStore } from '../store';
-import { BreakoutCard, Empty } from '../components/Cards';
+import { BreakoutCard, Empty, MissedCard } from '../components/Cards';
 import { Filters, emptyFilters, matches } from '../components/Filters';
 
 export function Breakouts() {
@@ -15,7 +15,7 @@ export function Breakouts() {
                 <p className="text-blue-100 text-sm font-medium mb-1">{data.meta.provisional ? 'Breakouts so far today' : 'Breakouts today'}</p>
                 <h2 className="text-4xl font-bold tracking-tight">{data.breakouts.length}</h2>
                 <div className="grid grid-cols-3 gap-2 mt-4">
-                    {[[take, 'pass 1:2 rule'], [data.near.length, 'near breakout'], [data.missed.length, 'missed']].map(([n, l]) => (
+                    {[[take, 'pass 1:2 rule'], [data.support?.length ?? 0, 'at support'], [data.near.length, 'near breakout']].map(([n, l]) => (
                         <div key={l} className="bg-white/10 rounded-xl p-2.5"><p className="text-xl font-bold">{n}</p><p className="text-[11px] text-blue-200">{l}</p></div>
                     ))}
                 </div>
@@ -32,6 +32,13 @@ export function Breakouts() {
                     {list.length ? list.map((b) => <BreakoutCard key={b.sym} x={b} />) : <Empty>{data.breakouts.length ? 'No stocks match these filters.' : 'No stock passed every breakout filter today. A thin list is a signal about the market.'}</Empty>}
                 </div>
             </div>
+            {data.missed.length > 0 && (
+                <div>
+                    <h2 className="text-lg font-bold">Missed, wait for a retest</h2>
+                    <p className="text-xs text-gray-500 mb-3">Broke out but closed more than 4% past the level. Wait for a pullback into the retest zone.</p>
+                    <div className="space-y-3">{data.missed.map((x) => <MissedCard key={x.sym} x={x} />)}</div>
+                </div>
+            )}
         </div>
     );
 }
