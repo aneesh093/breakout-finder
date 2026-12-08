@@ -1,5 +1,5 @@
 # usage: python3 scanner/build.py [scan_result.json] -> writes docs/index.html and docs/data.json
-import json,os,sys,statistics
+import json,os,sys,statistics,datetime as dt
 d=os.path.dirname(os.path.abspath(__file__))
 u={x[0]:x for x in json.load(open(os.path.join(d,'universe.json')))}
 R=json.load(open(sys.argv[1] if len(sys.argv)>1 else os.path.join(d,'scan_result.json')))
@@ -31,8 +31,11 @@ missed=[dict(sym=s,name=nm(s),sector=sc(s),cap=cap,close=C,level=round(lvl,2),ex
 n=R['ix'].get('^NSEI',{}); mc=R['ix'].get('^NSEMDCP50',{})
 def pos(x): return 'above' if x['C']>x['s20'] and x['C']>x['s50'] else ('below' if x['C']<x['s20'] and x['C']<x['s50'] else 'mixed against')
 mk=f"Nifty 50 closed at {n['C']:,.0f}, {pos(n)} its 20-DMA ({n['s20']:,}) and 50-DMA ({n['s50']:,}); {n['r21']:+.1f}% over the past month and {n['r5']:+.1f}% this week. Nifty Midcap 50 is {pos(mc)} both averages. {R['br']['above50']} of {R['br']['n']} stocks in the universe are above their 50-DMA." if n and mc else ''
+now=dt.datetime.now(dt.timezone(dt.timedelta(hours=5,minutes=30)))
+prov=(R['date']==now.date().isoformat() and (now.hour,now.minute)<(15,30))
+if prov: mk='Market is still open, so these are live prices and the list may change by the 3:30 PM close. '+mk
 if n and pos(n)=='below': mk+=' Breakouts fail more often when the market is below these averages.'
-meta=dict(date=R['date'],scanned=R['scanned'],universe=R['universe'],source="Yahoo Finance daily OHLCV (2 years), Nifty index lists from niftyindices.com",market=mk,lead=sr[:3],lag=sr[-3:])
+meta=dict(date=R['date'],generated=now.isoformat(timespec='seconds'),provisional=prov,scanned=R['scanned'],universe=R['universe'],source="Yahoo Finance daily OHLCV (2 years), Nifty index lists from niftyindices.com",market=mk,lead=sr[:3],lag=sr[-3:])
 data=dict(meta=meta,breakouts=out,near=near,missed=missed)
 json.dump(data,open(os.path.join(out_dir,'data.json'),'w'),ensure_ascii=False)
 html=open(os.path.join(d,'tpl.html')).read().replace('__DATA__',json.dumps(data,ensure_ascii=False).replace('<','\\u003c'))

@@ -2,7 +2,12 @@ name: Daily breakout scan
 on:
   schedule:
     - cron: "35 10 * * 1-5"   # 4:05 PM IST, Monday to Friday
+    - cron: "17 12 * * 1-5"   # 5:47 PM IST backup, in case GitHub skips the first run
+    - cron: "43 14 * * 1-5"   # 8:13 PM IST second backup
   workflow_dispatch: {}        # lets you run it by hand from the Actions tab
+concurrency:
+  group: scan
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -10,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: git pull --ff-only origin main || true
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

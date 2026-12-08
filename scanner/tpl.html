@@ -66,10 +66,17 @@ nav.tabs button{flex:1;border:0;background:none;color:var(--mute);display:flex;f
 nav.tabs button[aria-selected=true]{color:var(--blue)}
 nav.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hide{display:none}
+header>div{min-width:0}.asof{display:block;white-space:normal}
+.upd{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--blue);color:#fff;font:700 14px Inter;cursor:pointer;flex:none}
+.upd svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.upd.busy svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.upd.busy svg{animation:none}}
+.msg{background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.msg a{color:var(--blue);font-weight:600}
 .qty{margin-top:10px;font-size:13px;color:var(--mute)}.qty b{color:var(--ink)}
 .szt{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;font-variant-numeric:tabular-nums}.szt th,.szt td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.szt th:first-child,.szt td:first-child{text-align:left}.szt th{color:var(--mute);font-weight:600}
 </style></head><body><div class="wrap">
-<header><h1>Breakout Finder</h1><span class="asof" id="asof"></span></header>
+<header><div><h1>Breakout Finder</h1><span class="asof" id="asof"></span></div><button id="upd" class="upd" aria-label="Update"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Update</span></button></header>
+<div id="msg" class="msg hide" role="status"></div>
 <div id="home"><section class="sum" id="sum"></section><section class="ctx" id="ctx"></section></div>
 <h2 id="vt"></h2>
 <div class="bar" id="filters"><input id="q" type="search" placeholder="Search stock or sector" aria-label="Search">
@@ -92,19 +99,23 @@ nav.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2
 </div></nav>
 <script id="data" type="application/json">__DATA__</script>
 <script>{
-const D=JSON.parse(document.getElementById('data').textContent);
+let D=JSON.parse(document.getElementById('data').textContent);
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr=n=>'₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:n<100?2:(n<10000?1:0),minimumFractionDigits:n<100?2:0});
 const capN={L:'Large',M:'Mid',S:'Small'};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('bf_'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('bf_'+k,JSON.stringify(v))}catch(e){}}};
 let tab=store.get('tab','bo'), stars=new Set(store.get('stars',[])), fv=new Set(), fc=new Set(), open=new Set();
 $('#cap').value=store.get('cap',500000); $('#risk').value=store.get('risk',1);
+function genTime(){const g=new Date(D.meta.generated);return isNaN(g)?'':g.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit',day:'numeric',month:'short'})}
+function header(){
 const dt=new Date(D.meta.date+'T12:00:00'); const ds=dt.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
-$('#asof').textContent='Close of '+ds;
+$('#asof').textContent=(D.meta.provisional?'Live prices, ':'Close of ')+ds+(D.meta.generated?' · scanned '+genTime():'');
 const take=D.breakouts.filter(x=>x.verdict==='Take').length;
 $('#sum').innerHTML=`<p class="lead">Breakouts today</p><div class="n">${D.breakouts.length}</div><div class="row"><div><b>${take}</b><span>pass 1:2 rule</span></div><div><b>${D.near.length}</b><span>near breakout</span></div><div><b>${D.missed.length}</b><span>missed</span></div></div>`;
 $('#ctx').innerHTML=`<p>${esc(D.meta.market)}</p><div class="sec">Leading (1 month): ${D.meta.lead.map(s=>`<span class="tag">${esc(s[0])} ${s[1]>0?'+':''}${s[1]}%</span>`).join('')}</div><div class="sec">Lagging: ${D.meta.lag.map(s=>`<span class="tag">${esc(s[0])} ${s[1]>0?'+':''}${s[1]}%</span>`).join('')}</div>`;
 $('#how').innerHTML=`Scanned ${D.meta.scanned} of ${D.meta.universe} stocks in Nifty 100 (Large), Midcap 150 (Mid) and Smallcap 250 (Small). Source: ${esc(D.meta.source)}.<br><br>A breakout must close above its highest close of the last 20 sessions or its 52-week high, on at least 1.5× the 20-day average volume, with the close above the 50-DMA, the 50-DMA above (or the 200-DMA flat or rising), RSI(14) of 55 or more, the close in the top third of the day's range, no more than 4% above the breakout level, and average daily traded value of ₹25 crore (Large and Mid) or ₹10 crore (Small).<br><br>Stop-loss is a fixed % below entry: 5% Large, 7% Mid, 8% Small. Target 1 is 2× the risk; Target 2 is 3× the risk or the 52-week high, whichever is lower. If the 52-week high sits below Target 1, the trade fails the 1:2 rule and is marked Watch. RSI above 75 is also Watch. Stocks more than 4% past the breakout go to Missed. ASM/GSM surveillance and results dates were not checked automatically.`;
+}
+header();
 function qty(x){const c=+$('#cap').value||0,r=+$('#risk').value||0,risk=x.entry-x.sl;if(!c||!r||risk<=0)return null;const q=Math.floor(c*r/100/risk);return {q,inv:q*x.entry,risk:q*risk}}
 function qtyLine(x){const z=qty(x);if(!z)return 'Set your capital in Settings to see quantity';if(!z.q)return 'Capital too small for 1 share at this risk';return `Buy <b>${z.q.toLocaleString('en-IN')}</b> shares · ${inr(z.inv)} invested · ${inr(z.risk)} at risk`+(z.inv>(+$('#cap').value)?' · needs more than your capital':'')}
 function size(x){const c=+$('#cap').value||0,r=+$('#risk').value||0,risk=x.entry-x.sl;if(!c||!r||risk<=0)return '';const q=Math.floor(c*r/100/risk);return `<b>${q.toLocaleString('en-IN')} shares</b> ≈ ${inr(q*x.entry)} invested, ${inr(q*risk)} at risk`}
@@ -144,5 +155,22 @@ $('#q').addEventListener('input',render);
 ['cap','risk'].forEach(id=>$('#'+id).addEventListener('input',e=>{store.set(id,+e.target.value);render()}));
 $('#list').addEventListener('click',e=>{const st=e.target.closest('[data-star]');if(st){const s=st.dataset.star;stars.has(s)?stars.delete(s):stars.add(s);store.set('stars',[...stars]);render();return}
 const c=e.target.closest('.card[data-s]');if(c&&D.breakouts.some(x=>x.sym===c.dataset.s)){const s=c.dataset.s;open.has(s)?open.delete(s):open.add(s);render()}});
+
+const RUN_URL='https://github.com/aneesh093/breakout-finder/actions/workflows/scan.yml';
+let poll=null;
+function say(h){const m=$('#msg');m.innerHTML=h;m.classList.remove('hide')}
+async function fetchLatest(){const r=await fetch('data.json?ts='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
+function apply(n){D=n;header();render()}
+function stamp(x){return (x.meta.generated||'')+'|'+x.meta.date}
+async function update(){const b=$('#upd');if(b.classList.contains('busy'))return;b.classList.add('busy');
+ try{const n=await fetchLatest();const changed=stamp(n)!==stamp(D);apply(n);
+  say((changed?'<b>Updated</b> to the latest scan':'<b>You have the latest scan</b>')+` (${esc(genTime()||n.meta.date)}). Scans run automatically every weekday at 4:05 PM IST. <a href="${RUN_URL}" target="_blank" rel="noopener" id="runnow">Run a fresh scan now</a> (opens GitHub: tap "Run workflow"). This page will pick it up by itself in about 3 minutes.`)}
+ catch(e){say(`Couldn't reach the latest data from here. Open the live site to update: <a href="https://aneesh093.github.io/breakout-finder/" target="_blank" rel="noopener">aneesh093.github.io/breakout-finder</a>`)}
+ finally{b.classList.remove('busy')}}
+function watch(){if(poll)clearInterval(poll);const start=Date.now(),was=stamp(D);say('Waiting for the new scan to finish. This usually takes 2 to 4 minutes; keep this page open.');
+ poll=setInterval(async()=>{try{const n=await fetchLatest();if(stamp(n)!==was){clearInterval(poll);poll=null;apply(n);say(`<b>Updated</b> with the fresh scan (${esc(genTime()||n.meta.date)}).`)}}catch(e){}
+  if(Date.now()-start>8*60e3){clearInterval(poll);poll=null;say(`The new scan hasn't arrived yet. Tap Update again in a minute, or check the run on <a href="${RUN_URL}" target="_blank" rel="noopener">GitHub</a>.`)}},20000)}
+$('#upd').addEventListener('click',update);
+$('#msg').addEventListener('click',e=>{if(e.target.id==='runnow')setTimeout(watch,500)});
 render();
 }</script></body></html>
