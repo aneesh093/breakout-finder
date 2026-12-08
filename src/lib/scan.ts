@@ -3,7 +3,7 @@
 import universe from './universe.js';
 import type { Breakout, Cap, Missed, Near, ScanData, Support } from './types.js';
 
-type Bar = { t: number; h: number; l: number; c: number; v: number };
+export type Bar = { t: number; h: number; l: number; c: number; v: number };
 type Metrics = {
     d: string; C: number; chg: number; hi20: number; hi52: number; volX: number; adv: number;
     s20: number; s50: number; s200: number; s200p: number; rsi: number; cp: number; r21: number; r5: number;
@@ -11,13 +11,13 @@ type Metrics = {
 };
 
 const U = universe;
-const INFO = new Map(U.map(([s, name, sector, cap]) => [s, { name, sector, cap }]));
+export const INFO = new Map(U.map(([s, name, sector, cap]) => [s, { name, sector, cap }]));
 const MIN_ADV: Record<Cap, number> = { L: 25, M: 25, S: 10 };
-const SL_PCT: Record<Cap, number> = { L: 0.05, M: 0.07, S: 0.08 };
+export const SL_PCT: Record<Cap, number> = { L: 0.05, M: 0.07, S: 0.08 };
 const IST_MS = 5.5 * 3600 * 1000;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-async function fetchBars(symbol: string): Promise<Bar[] | null> {
+export async function fetchBars(symbol: string): Promise<Bar[] | null> {
     const now = Math.floor(Date.now() / 1000);
     const from = now - 420 * 86400;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -45,9 +45,9 @@ async function fetchBars(symbol: string): Promise<Bar[] | null> {
     return null;
 }
 
-const sma = (a: number[], n: number, end: number) => { let s = 0; for (let i = end - n + 1; i <= end; i++) s += a[i]; return s / n; };
+export const sma = (a: number[], n: number, end: number) => { let s = 0; for (let i = end - n + 1; i <= end; i++) s += a[i]; return s / n; };
 
-function rsi14(closes: number[]): number {
+export function rsi14(closes: number[]): number {
     const c = closes.slice(-120);
     let g = 0, l = 0;
     for (let i = 1; i <= 14; i++) { const d = c[i] - c[i - 1]; if (d > 0) g += d; else l -= d; }

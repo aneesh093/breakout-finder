@@ -2,7 +2,9 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { StoreProvider } from './store';
 import { Layout } from './components/Layout';
 import { Breakouts } from './pages/Breakouts';
-import { MissedList, NearList, Picks, SupportList } from './pages/Lists';
+import { MissedList, NearList, SupportList } from './pages/Lists';
+import { Watchlist } from './pages/Watchlist';
+import { StockPage } from './pages/Stock';
 import { Settings } from './pages/Settings';
 import { PositionSize } from './pages/PositionSize';
 import { HowItWorks } from './pages/HowItWorks';
@@ -17,7 +19,9 @@ export default function App() {
                         <Route path="/support" element={<SupportList />} />
                         <Route path="/near" element={<NearList />} />
                         <Route path="/missed" element={<MissedList />} />
-                        <Route path="/picks" element={<Picks />} />
+                        <Route path="/watchlist" element={<Watchlist />} />
+                        <Route path="/picks" element={<Navigate to="/watchlist" replace />} />
+                        <Route path="/stock/:sym" element={<StockPage />} />
                         <Route path="/settings" element={<Settings />} />
                         <Route path="/settings/position-size" element={<PositionSize />} />
                         <Route path="/settings/how-it-works" element={<HowItWorks />} />

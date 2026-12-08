@@ -22,3 +22,18 @@ export interface ScanData {
     };
     breakouts: Breakout[]; near: Near[]; missed: Missed[]; support?: Support[];
 }
+
+export interface Level { price: number; kind: string; dist: number; touches?: number }
+export interface StockAnalysis {
+    sym: string; name: string; sector: string; cap: Cap; date: string; generated: string;
+    close: number; chg: number; hi52: number; lo52: number; fromHi52: number;
+    r5: number; r21: number; r63: number; rsi: number; volx: number; adv: number;
+    dma: { d20: number; d50: number; d200: number; rising200: boolean };
+    trend: 'Uptrend' | 'Downtrend' | 'Sideways';
+    supports: Level[]; resistances: Level[];
+    setup: 'Breakout' | 'Near breakout' | 'At support' | 'Extended' | 'Downtrend' | 'No clear setup';
+    plan: { entry: number; trigger: string; sl: number; slPct: number; t1: number; t2: number; rr: number; valid: boolean; blocker: number | null };
+    verdict: 'Take' | 'Watch' | 'Avoid'; bull: string[]; bear: string[];
+    spark: number[];
+}
+export interface NewsItem { title: string; link: string; source: string; date: string }

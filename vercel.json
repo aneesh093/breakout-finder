@@ -1,4 +1,4 @@
 {
-  "functions": { "api/scan.ts": { "maxDuration": 60 } },
+  "functions": { "api/scan.ts": { "maxDuration": 60 }, "api/stock.ts": { "maxDuration": 20 }, "api/news.ts": { "maxDuration": 15 } },
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }

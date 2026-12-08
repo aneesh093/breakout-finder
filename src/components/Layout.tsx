@@ -10,7 +10,7 @@ const NAV = [
     { to: '/', label: 'Breakouts', icon: TrendingUp },
     { to: '/support', label: 'Support', icon: LifeBuoy },
     { to: '/near', label: 'Near', icon: BellRing },
-    { to: '/picks', label: 'Picks', icon: Star },
+    { to: '/watchlist', label: 'Watchlist', icon: Star },
     { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
