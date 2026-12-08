@@ -15,17 +15,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: git pull --ff-only origin main || true
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.12"
-      - run: pip install -r requirements.txt
-      - run: python scanner/scan.py
-      - run: python scanner/build.py
-      - name: Save the new page
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run scan
+      - name: Save the new scan
         run: |
+          cp public/data.json docs/data.json
           git config user.name "breakout-bot"
           git config user.email "breakout-bot@users.noreply.github.com"
-          git add docs scanner/scan_result.json
+          git add public/data.json docs/data.json
           git diff --cached --quiet || git commit -m "Scan $(date -u +%F)"
+          git pull --rebase origin main
           git push
