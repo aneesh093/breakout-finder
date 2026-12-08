@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff">
+<html lang="en"><head><meta charset="utf-8"><script>try{var m=JSON.parse(localStorage.getItem("bf_mode"));if(m==="light"||m==="dark")document.documentElement.setAttribute("data-mode",m)}catch(e){}</script><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff">
 <title>Breakout Finder</title>
 <meta name="claude:search" content="A mobile-style app that lists breakout stocks from India's Nifty 500 universe, laid out like a personal finance expense tracker with a blue summary card, stock cards and a bottom tab bar. Each card shows the stock name, entry price, stop-loss and two targets, with tabs for confirmed breakouts, near-breakout alerts and missed moves. Includes filters, search, starred picks and a position-size calculator. Also called a swing trade scanner or breakout screener.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
@@ -9,8 +9,8 @@
    PICTURE: blue gradient summary card, then white stock cards each with a stop-to-target ladder
    COLOUR and TYPE: gray-50 ground, white cards, blue-600 primary, red for stops, emerald for targets; Inter
    LAYOUT: one 448px column with a bottom tab bar, like the expense tracker on a phone */
-:root{color-scheme:light dark;--bg:light-dark(#f9fafb,#0b1220);--ink:light-dark(#111827,#f3f4f6);--mute:light-dark(#6b7280,#9ca3af);--line:light-dark(#f3f4f6,#1f2937);--line2:light-dark(#e5e7eb,#374151);--card:light-dark(#ffffff,#111827);--soft:light-dark(#eff6ff,#172554);--blue:#2563eb;--red:light-dark(#dc2626,#f87171);--green:light-dark(#059669,#34d399)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#f9fafb;--ink:#111827;--mute:#6b7280;--line:#f3f4f6;--line2:#e5e7eb;--card:#ffffff;--soft:#eff6ff;--blue:#2563eb;--red:#dc2626;--green:#059669}:root[data-theme=dark],:root[data-mode=dark]{color-scheme:dark;--bg:#0b1220;--ink:#f3f4f6;--mute:#9ca3af;--line:#1f2937;--line2:#374151;--card:#111827;--soft:#172554;--blue:#2563eb;--red:#f87171;--green:#34d399}@media(prefers-color-scheme:dark){:root:not([data-theme=light]):not([data-mode=light]){color-scheme:dark;--bg:#0b1220;--ink:#f3f4f6;--mute:#9ca3af;--line:#1f2937;--line2:#374151;--card:#111827;--soft:#172554;--blue:#2563eb;--red:#f87171;--green:#34d399}}:root[data-mode=light]{color-scheme:light;--bg:#f9fafb;--ink:#111827;--mute:#6b7280;--line:#f3f4f6;--line2:#e5e7eb;--card:#ffffff;--soft:#eff6ff;--blue:#2563eb;--red:#dc2626;--green:#059669}
+
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 .wrap{max-width:448px;margin:0 auto;padding:16px 16px 96px}
@@ -87,6 +87,7 @@ header>div{min-width:0}.asof{display:block;white-space:normal}
 <div class="panel"><h2>Position size</h2><div class="calc"><label>Trading capital (₹)<input id="cap" type="number" inputmode="numeric" value="500000" min="0"></label>
 <label>Risk per trade (%)<input id="risk" type="number" inputmode="decimal" value="1" step="0.25" min="0"></label></div>
 <p class="foot">Quantity is worked out so that hitting the stop-loss loses only this % of your capital. It also shows on every breakout card.</p><div id="sztab"></div></div>
+<div class="panel"><h2>Appearance</h2><div class="bar" id="modes" style="margin:0"><button class="chip" data-mode="system">System</button><button class="chip" data-mode="light">Light</button><button class="chip" data-mode="dark">Dark</button></div><p class="foot">System follows your phone. Light or Dark keeps that look whatever your phone is set to.</p></div>
 <div class="panel"><h2>How the scan works</h2><div class="foot" id="how"></div></div>
 <div class="panel foot"><b>Not investment advice.</b> This is research to support your own decision. Claude is not a SEBI-registered advisor or research analyst. Prices are end-of-day from Yahoo Finance and may differ from your broker; check ASM/GSM lists and results dates before trading.</div></div>
 </div>
@@ -172,5 +173,8 @@ function watch(){if(poll)clearInterval(poll);const start=Date.now(),was=stamp(D)
   if(Date.now()-start>8*60e3){clearInterval(poll);poll=null;say(`The new scan hasn't arrived yet. Tap Update again in a minute, or check the run on <a href="${RUN_URL}" target="_blank" rel="noopener">GitHub</a>.`)}},20000)}
 $('#upd').addEventListener('click',update);
 $('#msg').addEventListener('click',e=>{if(e.target.id==='runnow')setTimeout(watch,500)});
+function showMode(){const m=store.get('mode','system');document.querySelectorAll('#modes .chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.mode===m));if(m==='system')document.documentElement.removeAttribute('data-mode');else document.documentElement.setAttribute('data-mode',m)}
+$('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;store.set('mode',b.dataset.mode);showMode()});
+showMode();
 render();
 }</script></body></html>
