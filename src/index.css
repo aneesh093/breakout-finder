@@ -2,6 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
+html { color-scheme: light; background: #f9fafb; }
+html.dark { color-scheme: dark; background: #020617; }
 body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
