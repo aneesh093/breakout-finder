@@ -7,7 +7,7 @@ it('light theme overrides a dark phone setting', async () => {
   globalThis.fetch = vi.fn(async () => new Response('{}', { status: 404 })) as never;
   window.history.pushState({}, '', '/settings');
   render(<App />);
-  const light = await screen.findByRole('button', { name: 'light' });
+  const light = await screen.findByRole('button', { name: /light/i });
   fireEvent.click(light);
   expect(document.documentElement.classList.contains('dark')).toBe(false);
 });

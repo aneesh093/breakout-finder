@@ -1,0 +1,57 @@
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import { useStore } from '../store';
+import { SubPage } from '../components/SubPage';
+import { scanTime } from '../lib/utils';
+
+const Section = ({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) => (
+    <section id={id} className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-gray-100 dark:border-slate-800 p-5 scroll-mt-4">
+        <h3 className="font-bold mb-3">{title}</h3>
+        <div className="text-sm text-gray-600 dark:text-gray-300 space-y-2 leading-relaxed">{children}</div>
+    </section>
+);
+const Rule = ({ k, v }: { k: string; v: string }) => (
+    <div className="flex gap-3 py-1.5 border-b border-gray-50 dark:border-slate-800 last:border-0"><span className="w-28 shrink-0 text-xs font-semibold text-gray-400 pt-0.5">{k}</span><span className="text-sm">{v}</span></div>
+);
+
+export function HowItWorks() {
+    const { data } = useStore();
+    const { hash } = useLocation();
+    useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
+    return (
+        <SubPage title="How the scan works" subtitle="What every list means and where the numbers come from">
+            <Section title="Data">
+                <p>Every stock in the Nifty 100 (Large cap), Nifty Midcap 150 (Mid cap) and Nifty Smallcap 250 (Small cap): 500 stocks.{data && ` The last scan covered ${data.meta.scanned} of them${data.meta.generated ? ` at ${scanTime(data.meta.generated)}` : ''}.`}</p>
+                <p>Daily prices come from Yahoo Finance. A scan runs automatically every weekday after the 3:30 PM close, and the Update button runs one on demand. During market hours the results use live prices and can change by the close.</p>
+            </Section>
+            <Section title="Breakouts">
+                <Rule k="Price" v="Closes above its highest close of the last 20 sessions, or above its 52-week high" />
+                <Rule k="Volume" v="At least 1.5× the 20-day average" />
+                <Rule k="Trend" v="Above the 50-DMA, and the 50-DMA above the 200-DMA (or the 200-DMA flat or rising)" />
+                <Rule k="Momentum" v="RSI(14) of 55 or more; above 75 is marked Watch as extended" />
+                <Rule k="Strong close" v="In the top third of the day's range" />
+                <Rule k="Not chased" v="No more than 4% above the breakout level; further than that goes to Missed" />
+                <Rule k="Liquidity" v="Average daily traded value of ₹25 crore (Large, Mid) or ₹10 crore (Small)" />
+            </Section>
+            <Section title="At support">
+                <Rule k="Trend" v="Above the 200-DMA, with the 50-DMA above the 200-DMA or the 200-DMA rising" />
+                <Rule k="Pullback" v="3% to 15% below the 20-day high, RSI(14) between 35 and 60" />
+                <Rule k="Support" v="Today's low touched the 20, 50 or 200-DMA or the recent swing low (within 1.5%) and the close held, no more than 3% above it" />
+                <Rule k="Take" v="Bounced: a green close in the top half of the day's range" />
+            </Section>
+            <Section title="Near a breakout">
+                <p>Stocks in an uptrend with enough liquidity that closed within 2% below their 20-day or 52-week high. They are price-alert candidates, not trades yet.</p>
+            </Section>
+            <Section title="Stop-loss and targets">
+                <Rule k="Stop-loss" v="Fixed % below entry: 5% Large, 7% Mid, 8% Small cap" />
+                <Rule k="Target 1" v="Entry + 2× the risk (the minimum 1:2)" />
+                <Rule k="Target 2" v="Entry + 3× the risk, or the 52-week high, whichever is lower" />
+                <Rule k="1:2 rule" v="If the 52-week high sits below Target 1, the trade is marked Watch" />
+                <p className="pt-2">Not checked automatically: NSE/BSE ASM and GSM surveillance lists, upcoming results dates and circuit limits. Check these before you trade.</p>
+            </Section>
+            <Section id="disclaimer" title="Disclaimer">
+                <p><b>Not investment advice.</b> This app is research to support your own decisions. Claude is not a SEBI-registered investment advisor or research analyst. Prices may be delayed or differ from your broker, and breakouts can fail. You place and manage every trade yourself.</p>
+            </Section>
+        </SubPage>
+    );
+}

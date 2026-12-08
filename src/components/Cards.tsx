@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { ChevronDown, Star } from 'lucide-react';
 import type { Breakout, Missed, Near, Support } from '../lib/types';
 import { CAP_NAME, cn, inr, positionSize, shortSector } from '../lib/utils';
@@ -85,14 +86,14 @@ function Levels({ entry, sl, t1, t2 }: { entry: number; sl: number; t1: number; 
 }
 
 function Quantity({ entry, sl }: { entry: number; sl: number }) {
-    const { capital, riskPct } = useStore();
-    const z = positionSize(entry, sl, capital, riskPct);
-    if (!z) return <p className="text-xs text-gray-500">Set your capital in Settings to see quantity</p>;
-    if (!z.qty) return <p className="text-xs text-gray-500">Capital too small for 1 share at this risk</p>;
+    const { sizing } = useStore();
+    const z = positionSize(entry, sl, sizing);
+    if (!z) return <Link to="/settings/position-size" onClick={(e) => e.stopPropagation()} className="text-xs font-semibold text-blue-600">Set your capital to see quantity</Link>;
+    if (!z.qty) return <p className="text-xs text-gray-500">Too small for 1 share with your sizing</p>;
     return (
         <p className="text-xs text-gray-500 dark:text-gray-400">
             Buy <b className="text-gray-900 dark:text-gray-100 text-sm">{z.qty.toLocaleString('en-IN')}</b> · {inr(z.invested)} · risk {inr(z.atRisk)}
-            {z.invested > capital && <span className="text-amber-600"> · over your capital</span>}
+            {z.capped && <span className="text-amber-600"> · capped at {sizing.maxPct}%</span>}
         </p>
     );
 }

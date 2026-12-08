@@ -4,6 +4,8 @@ import { Layout } from './components/Layout';
 import { Breakouts } from './pages/Breakouts';
 import { MissedList, NearList, Picks, SupportList } from './pages/Lists';
 import { Settings } from './pages/Settings';
+import { PositionSize } from './pages/PositionSize';
+import { HowItWorks } from './pages/HowItWorks';
 
 export default function App() {
     return (
@@ -17,6 +19,8 @@ export default function App() {
                         <Route path="/missed" element={<MissedList />} />
                         <Route path="/picks" element={<Picks />} />
                         <Route path="/settings" element={<Settings />} />
+                        <Route path="/settings/position-size" element={<PositionSize />} />
+                        <Route path="/settings/how-it-works" element={<HowItWorks />} />
                         <Route path="*" element={<Navigate to="/" replace />} />
                     </Route>
                 </Routes>
