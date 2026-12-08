@@ -199,6 +199,8 @@ export async function runScan(concurrency = 12): Promise<ScanData> {
             date, generated: new Date().toISOString(), provisional, scanned: M.size, universe: U.length,
             source: 'Yahoo Finance daily prices; Nifty index lists from niftyindices.com', market,
             lead: sr.slice(0, 3), lag: sr.slice(-3),
+            nifty: nifty ? { close: nifty.C, chg: nifty.chg, above20: nifty.C > nifty.s20, above50: nifty.C > nifty.s50, r21: nifty.r21 } : undefined,
+            breadth: { above50: all.filter((x) => x.C > x.s50).length, total: all.length },
         },
         breakouts, near, missed, support,
     };

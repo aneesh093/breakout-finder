@@ -1,6 +1,9 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { TrendingUp, BellRing, LifeBuoy, Star, Settings, RefreshCw } from 'lucide-react';
-import { cn, scanDate, scanTime } from '../lib/utils';
+import { cn, scanTime } from '../lib/utils';
+
+const shortDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+const timeOnly = (iso: string) => { const d = new Date(iso); const today = new Date().toDateString() === d.toDateString(); return d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', ...(today ? {} : { day: 'numeric', month: 'short' }) }); };
 import { useStore } from '../store';
 
 const NAV = [
@@ -33,11 +36,11 @@ export function Layout() {
                     <header className="flex items-center justify-between gap-3 mb-4">
                         <div className="min-w-0">
                             <h1 className="text-2xl font-bold lg:hidden">Breakout Finder</h1>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">
-                                {data ? <>{data.meta.provisional ? 'Live prices, ' : 'Close of '}{scanDate(data.meta.date)}{data.meta.generated && <> · scanned {scanTime(data.meta.generated)}</>}</> : status.kind === 'loading' ? 'Loading…' : 'No scan yet'}
+                            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                                {data ? <>{data.meta.provisional ? <span className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400"><span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />Live</span> : shortDate(data.meta.date) + ' close'}{data.meta.generated && <> · updated {timeOnly(data.meta.generated)}</>}</> : status.kind === 'loading' ? 'Loading…' : 'No scan yet'}
                             </p>
                         </div>
-                        <button onClick={update} disabled={busy} className="shrink-0 flex items-center gap-2 h-11 px-4 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-sm hover:bg-blue-700 active:scale-95 transition-transform disabled:opacity-80">
+                        <button onClick={update} disabled={busy} className="shrink-0 flex items-center gap-2 h-10 px-3.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-sm hover:bg-blue-700 active:scale-95 transition-transform disabled:opacity-80">
                             <RefreshCw size={18} className={cn(busy && 'animate-spin')} /> {busy ? 'Updating' : 'Update'}
                         </button>
                     </header>

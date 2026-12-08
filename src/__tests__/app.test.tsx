@@ -14,7 +14,7 @@ describe('Breakout Finder', () => {
         render(<App />);
         const first = data.breakouts[0];
         expect(await screen.findByText(first.name)).toBeTruthy();
-        expect(screen.getAllByText(/shares ·/).length).toBe(data.breakouts.length);
+        expect(screen.getAllByText(/risk ₹/).length).toBe(data.breakouts.length);
         fireEvent.click(screen.getByRole('button', { name: /update/i }));
         await waitFor(() => expect(screen.getByText(/Updated with the latest prices/)).toBeTruthy());
         fireEvent.click(screen.getAllByRole('link', { name: /settings/i })[0]);
