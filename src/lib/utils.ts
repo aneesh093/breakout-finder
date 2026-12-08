@@ -23,3 +23,11 @@ export function positionSize(entry: number, sl: number, capital: number, riskPct
     const qty = Math.floor((capital * riskPct) / 100 / risk);
     return { qty, invested: qty * entry, atRisk: qty * risk };
 }
+
+const SHORT: Record<string, string> = {
+    'Automobile and Auto Components': 'Auto', 'Financial Services': 'Financials', 'Fast Moving Consumer Goods': 'FMCG',
+    'Information Technology': 'IT', 'Oil Gas & Consumable Fuels': 'Oil & Gas', 'Media Entertainment & Publication': 'Media',
+    'Construction Materials': 'Cement', 'Consumer Durables': 'Durables', 'Consumer Services': 'Consumer', 'Capital Goods': 'Capital Goods',
+    'Telecommunication': 'Telecom', 'Metals & Mining': 'Metals',
+};
+export const shortSector = (s: string) => SHORT[s] ?? s;

@@ -55,6 +55,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             save('last-scan', d);
             setData(d);
             setStatus({ kind: 'done', changed });
+            setTimeout(() => setStatus((st) => (st.kind === 'done' ? { kind: 'idle' } : st)), 5000);
         } catch (e) {
             setStatus({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
         }

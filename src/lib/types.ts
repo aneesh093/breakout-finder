@@ -18,6 +18,7 @@ export interface ScanData {
     meta: {
         date: string; generated?: string; provisional?: boolean; scanned: number; universe: number;
         source: string; market: string; lead: [string, number][]; lag: [string, number][];
+        nifty?: { close: number; chg: number; above20: boolean; above50: boolean; r21: number }; breadth?: { above50: number; total: number };
     };
     breakouts: Breakout[]; near: Near[]; missed: Missed[]; support?: Support[];
 }
