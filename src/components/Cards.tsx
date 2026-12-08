@@ -96,7 +96,7 @@ export function SupportCard({ x }: { x: Support }) {
                     <p className={cn('text-xs font-semibold', x.chg >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')}>{x.chg > 0 ? '+' : ''}{x.chg}%</p>
                 </div>
             </div>
-            <p className="mt-3 text-xs"><span className="font-semibold text-blue-700 dark:text-blue-300">At {x.supportType} {inr(x.support)}</span><span className="text-gray-500"> · {x.aboveSupport}% above it · {x.pullback}% off the 20-day high · {x.bounce ? 'bounced today' : 'no bounce yet'}</span></p>
+            <p className="mt-3 text-xs"><span className="font-semibold text-blue-700 dark:text-blue-300">At {x.supportType} {inr(x.support)}</span><span className="text-gray-500"> · {x.aboveSupport >= 0 ? `${x.aboveSupport}% above it` : `${-x.aboveSupport}% below it`} · {x.pullback}% off the 20-day high · {x.bounce ? 'bounced today' : 'no bounce yet'}</span></p>
             <div className="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-gray-50 dark:border-slate-800">
                 <Level label="Entry" value={x.entry} />
                 <Level label="Stop-loss" value={x.sl} tone="red" />
