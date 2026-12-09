@@ -8,7 +8,7 @@ import { useStore } from '../store';
 const card = 'bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm';
 const pctFrom = (v: number, base: number) => { const p = (v / base - 1) * 100; return (p > 0 ? '+' : '') + p.toFixed(1) + '%'; };
 
-function Avatar({ sym, tone }: { sym: string; tone: 'take' | 'watch' | 'plain' }) {
+export function Avatar({ sym, tone }: { sym: string; tone: 'take' | 'watch' | 'plain' }) {
     return (
         <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs shrink-0',
             tone === 'take' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
@@ -19,7 +19,7 @@ function Avatar({ sym, tone }: { sym: string; tone: 'take' | 'watch' | 'plain' }
     );
 }
 
-function StarButton({ sym }: { sym: string }) {
+export function StarButton({ sym }: { sym: string }) {
     const { stars, toggleStar } = useStore();
     const on = stars.has(sym);
     return (
@@ -105,7 +105,10 @@ function Details({ rows, note, sym }: { rows: [string, string][]; note: string; 
                 {rows.map(([k, v]) => <div key={k} className="min-w-0"><dt className="text-[11px] text-gray-400">{k}</dt><dd className="font-semibold text-xs">{v}</dd></div>)}
             </dl>
             <p className="text-[13px] text-gray-600 dark:text-gray-300 leading-relaxed">{note}</p>
-            <a href={`https://www.tradingview.com/chart/?symbol=NSE:${encodeURIComponent(sym)}`} target="_blank" rel="noopener" className="inline-block mt-3 text-sm font-semibold text-blue-600 dark:text-blue-400">Open chart ↗</a>
+            <div className="flex gap-4 mt-3 text-sm font-semibold text-blue-600 dark:text-blue-400">
+                <Link to={`/stock/${encodeURIComponent(sym)}`}>Full analysis and news</Link>
+                <a href={`https://www.tradingview.com/chart/?symbol=NSE:${encodeURIComponent(sym)}`} target="_blank" rel="noopener">Open chart ↗</a>
+            </div>
         </div>
     );
 }
