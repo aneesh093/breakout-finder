@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { TrendingUp, BellRing, LifeBuoy, Star, Settings, RefreshCw } from 'lucide-react';
+import { TrendingUp, Briefcase, LifeBuoy, Star, Settings, RefreshCw } from 'lucide-react';
 import { cn, scanTime } from '../lib/utils';
 
 const shortDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -9,8 +9,8 @@ import { useStore } from '../store';
 const NAV = [
     { to: '/', label: 'Breakouts', icon: TrendingUp },
     { to: '/support', label: 'Support', icon: LifeBuoy },
-    { to: '/near', label: 'Near', icon: BellRing },
     { to: '/watchlist', label: 'Watchlist', icon: Star },
+    { to: '/trades', label: 'Trades', icon: Briefcase },
     { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
