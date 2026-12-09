@@ -46,8 +46,7 @@ export function Breakouts() {
 
             {data.missed.length > 0 && (
                 <section>
-                    <h2 className="text-lg font-bold">Missed, wait for a retest</h2>
-                    <p className="text-xs text-gray-500 mb-3">Broke out but closed more than 4% past the level. Wait for a pullback into the retest zone.</p>
+                    <h2 className="text-lg font-bold mb-3">Missed, wait for a retest</h2>
                     <div className="space-y-3">{data.missed.map((x) => <MissedCard key={x.sym} x={x} />)}</div>
                 </section>
             )}
