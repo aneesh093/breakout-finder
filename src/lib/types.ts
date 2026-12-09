@@ -35,5 +35,7 @@ export interface StockAnalysis {
     plan: { entry: number; trigger: string; sl: number; slPct: number; t1: number; t2: number; rr: number; valid: boolean; blocker: number | null };
     verdict: 'Take' | 'Watch' | 'Avoid'; bull: string[]; bear: string[];
     spark: number[];
+    /** last 30 sessions, IST date, high, low, close: used to check if a trade's stop or target was touched */
+    recent?: { d: string; h: number; l: number; c: number }[];
 }
 export interface NewsItem { title: string; link: string; source: string; date: string }

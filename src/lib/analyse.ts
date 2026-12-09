@@ -107,6 +107,7 @@ export function analyseBars(sym: string, info: { name: string; sector: string; c
         plan: { entry, trigger, sl, slPct: Math.round(slPct * 100), t1, t2, rr, valid, blocker },
         verdict, bull, bear,
         spark: c.slice(-120).map(r2),
+        recent: b.slice(-30).map((x) => ({ d: new Date(x.t * 1000 + IST_MS).toISOString().slice(0, 10), h: r2(x.h), l: r2(x.l), c: r2(x.c) })),
     };
 }
 
