@@ -86,7 +86,6 @@ function Analysis({ a }: { a: StockAnalysis }) {
                 <Group title="Bear case">{a.bear.length ? a.bear.map((t) => <p key={t} className="px-4 py-3 text-sm">✗ {t}</p>) : <p className="px-4 py-3 text-sm text-gray-500">Nothing stands out.</p>}</Group>
             </div>
             <Link to={`/trades/new?sym=${encodeURIComponent(a.sym)}&entry=${a.close}&sl=${p.sl}&t1=${p.t1}&t2=${p.t2}`} className="block w-full h-12 rounded-2xl bg-blue-600 text-white font-bold text-center leading-[3rem]">I bought this: log a trade</Link>
-            <p className="text-xs text-gray-400">Levels are worked out from daily prices with fixed rules. This is research to support your own decision, not investment advice.</p>
         </>
     );
 }
@@ -96,7 +95,7 @@ function News({ sym }: { sym: string }) {
     return (
         <>
             <div className="flex items-center justify-between">
-                <p className="text-xs text-gray-500">Headlines from the last 60 days. Tap one to read it on the publisher's site.</p>
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Last 60 days</p>
                 <button onClick={reload} aria-label="Refresh news" className="text-gray-400 p-2 -mr-2"><RefreshCw size={16} className={loading ? 'animate-spin' : ''} /></button>
             </div>
             {error && !data && <p className="text-sm text-amber-600">{error}</p>}

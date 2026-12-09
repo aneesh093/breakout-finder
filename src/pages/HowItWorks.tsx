@@ -19,7 +19,7 @@ export function HowItWorks() {
     const { hash } = useLocation();
     useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
     return (
-        <SubPage title="How the scan works" subtitle="What every list means and where the numbers come from">
+        <SubPage title="Criteria" subtitle="What every section means and how it is worked out">
             <Section title="Data">
                 <p>Every stock in the Nifty 100 (Large cap), Nifty Midcap 150 (Mid cap) and Nifty Smallcap 250 (Small cap): 500 stocks.{data && ` The last scan covered ${data.meta.scanned} of them${data.meta.generated ? ` at ${scanTime(data.meta.generated)}` : ''}.`}</p>
                 <p>Daily prices come from Yahoo Finance. A scan runs automatically every weekday after the 3:30 PM close, and the Update button runs one on demand. During market hours the results use live prices and can change by the close.</p>
@@ -42,12 +42,29 @@ export function HowItWorks() {
             <Section title="Near a breakout">
                 <p>Stocks in an uptrend with enough liquidity that closed within 2% below their 20-day or 52-week high. They are price-alert candidates, not trades yet.</p>
             </Section>
+            <Section title="Missed, wait for a retest">
+                <p>Stocks that broke out but closed more than 4% past the breakout level. Chasing them puts the stop too far away, so wait for a pullback into the retest zone.</p>
+            </Section>
             <Section title="Stop-loss and targets">
                 <Rule k="Stop-loss" v="Fixed % below entry: 5% Large, 7% Mid, 8% Small cap" />
                 <Rule k="Target 1" v="Entry + 2× the risk (the minimum 1:2)" />
                 <Rule k="Target 2" v="Entry + 3× the risk, or the 52-week high, whichever is lower" />
                 <Rule k="1:2 rule" v="If the 52-week high sits below Target 1, the trade is marked Watch" />
                 <p className="pt-2">Not checked automatically: NSE/BSE ASM and GSM surveillance lists, upcoming results dates and circuit limits. Check these before you trade.</p>
+            </Section>
+            <Section title="Watchlist">
+                <p>Add any Nifty 500 stock, or tap ★ on a scan card. Each stock gets its own analysis, worked out from daily prices with fixed rules:</p>
+                <Rule k="Support" v="Swing lows from the last year (merged when within 1.5%), the 20, 50 and 200-DMA and the 52-week low, below the price" />
+                <Rule k="Resistance" v="Swing highs, the 50 and 200-DMA and the 52-week high, above the price" />
+                <Rule k="Setup" v="Breakout, Near breakout, At support, Extended (RSI above 75 or more than 10% above the 20-DMA), Downtrend or No clear setup" />
+                <Rule k="Trade plan" v="Same stop-loss and target rules as the scan; not valid if resistance sits below Target 1" />
+                <Rule k="News" v="Headlines from Google News for the last 60 days, newest first" />
+            </Section>
+            <Section id="trades" title="My trades">
+                <Rule k="Swing" v="Held for days or weeks. Quick-fill uses your cap's fixed % stop with 2R and 3R targets" />
+                <Rule k="Intraday" v="Buy first or short sell. Quick-fill uses a 1% stop. Still open at the end of the day: squared off at that day's close" />
+                <Rule k="Auto P/L" v="A trade moves to P/L when the day's high or low touches its booking target (T1 or T2) or its stop-loss. If both are touched the same day, the stop counts" />
+                <Rule k="Storage" v="Trades are saved on this device only. Export them as CSV from the P/L tab" />
             </Section>
             <Section id="disclaimer" title="Disclaimer">
                 <p><b>Not investment advice.</b> This app is research to support your own decisions. Claude is not a SEBI-registered investment advisor or research analyst. Prices may be delayed or differ from your broker, and breakouts can fail. You place and manage every trade yourself.</p>

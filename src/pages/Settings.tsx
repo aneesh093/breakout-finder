@@ -43,7 +43,7 @@ export function Settings() {
                 </div>
             </Group>
             <Group title="About">
-                <Row icon={BookOpen} title="How the scan works" description="Filters, stop-loss, targets and data source" path="/settings/how-it-works" tint="bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300" />
+                <Row icon={BookOpen} title="Criteria" description="How each section is worked out: scan filters, levels, trades" path="/settings/how-it-works" tint="bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300" />
                 <Row icon={ShieldAlert} title="Disclaimer" description="Not investment advice" path="/settings/how-it-works#disclaimer" tint="bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-300" />
             </Group>
         </div>

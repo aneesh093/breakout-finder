@@ -101,8 +101,7 @@ export function Watchlist() {
     const list = [...stars];
     return (
         <div className="pb-12">
-            <div className="flex items-baseline justify-between mb-1"><h2 className="text-lg font-bold">Watchlist</h2><span className="text-xs text-gray-500">{list.length} stocks</span></div>
-            <p className="text-xs text-gray-500 mb-3">Add any Nifty 500 stock. Each one gets its own support, resistance, trend and trade plan, plus the latest news. Tap ★ on a scan card to add it here too.</p>
+            <div className="flex items-baseline justify-between mb-3"><h2 className="text-lg font-bold">Watchlist</h2><span className="text-xs text-gray-500">{list.length} stocks</span></div>
             <AddStock />
             <div className="space-y-3">
                 {list.length ? list.map((s) => <Row key={s} sym={s} />) : <p className="text-center text-sm text-gray-500 py-10">Your watchlist is empty. Search above to add a stock.</p>}

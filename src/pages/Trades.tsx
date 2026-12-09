@@ -124,7 +124,6 @@ function OpenList({ kind }: { kind: 'swing' | 'intraday' }) {
                     <p className="text-center text-sm text-gray-500 py-8">{kind === 'intraday' ? 'No open intraday trades. Intraday trades are squared off at the day\'s close if they don\'t hit the stop or target.' : 'No open swing trades.'}</p>
                 )}
             </div>
-            <p className="text-xs text-gray-400 mt-4">A trade moves to P/L by itself when the price touches its booking target or its stop-loss. Prices may be delayed.</p>
         </>
     );
 }
@@ -209,7 +208,6 @@ export function Trades() {
                 ))}
             </div>
             {tab === 'pl' ? <PnlSection /> : <OpenList kind={tab} />}
-            <p className="text-xs text-gray-400 mt-4">Trades are saved on this device only. Not investment advice.</p>
         </div>
     );
 }
