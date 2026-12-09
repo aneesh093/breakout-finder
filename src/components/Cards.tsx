@@ -106,7 +106,8 @@ function Details({ rows, note, sym }: { rows: [string, string][]; note: string; 
             </dl>
             <p className="text-[13px] text-gray-600 dark:text-gray-300 leading-relaxed">{note}</p>
             <div className="flex gap-4 mt-3 text-sm font-semibold text-blue-600 dark:text-blue-400">
-                <Link to={`/stock/${encodeURIComponent(sym)}`}>Full analysis and news</Link>
+                <Link to={`/stock/${encodeURIComponent(sym)}`}>Analysis and news</Link>
+                <Link to={`/trades/new?sym=${encodeURIComponent(sym)}`}>Log trade</Link>
                 <a href={`https://www.tradingview.com/chart/?symbol=NSE:${encodeURIComponent(sym)}`} target="_blank" rel="noopener">Open chart ↗</a>
             </div>
         </div>

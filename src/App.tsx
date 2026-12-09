@@ -5,6 +5,7 @@ import { Breakouts } from './pages/Breakouts';
 import { MissedList, NearList, SupportList } from './pages/Lists';
 import { Watchlist } from './pages/Watchlist';
 import { StockPage } from './pages/Stock';
+import { TradeForm, Trades } from './pages/Trades';
 import { Settings } from './pages/Settings';
 import { PositionSize } from './pages/PositionSize';
 import { HowItWorks } from './pages/HowItWorks';
@@ -22,6 +23,9 @@ export default function App() {
                         <Route path="/watchlist" element={<Watchlist />} />
                         <Route path="/picks" element={<Navigate to="/watchlist" replace />} />
                         <Route path="/stock/:sym" element={<StockPage />} />
+                        <Route path="/trades" element={<Trades />} />
+                        <Route path="/trades/new" element={<TradeForm />} />
+                        <Route path="/trades/:id/edit" element={<TradeForm />} />
                         <Route path="/settings" element={<Settings />} />
                         <Route path="/settings/position-size" element={<PositionSize />} />
                         <Route path="/settings/how-it-works" element={<HowItWorks />} />

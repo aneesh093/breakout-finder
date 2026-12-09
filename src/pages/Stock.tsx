@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { ExternalLink, RefreshCw, Star } from 'lucide-react';
 import universe from '../lib/universe';
 import type { Cap, Level, NewsItem, StockAnalysis } from '../lib/types';
@@ -85,6 +85,7 @@ function Analysis({ a }: { a: StockAnalysis }) {
                 <Group title="Bull case">{a.bull.length ? a.bull.map((t) => <p key={t} className="px-4 py-3 text-sm">✓ {t}</p>) : <p className="px-4 py-3 text-sm text-gray-500">Nothing stands out.</p>}</Group>
                 <Group title="Bear case">{a.bear.length ? a.bear.map((t) => <p key={t} className="px-4 py-3 text-sm">✗ {t}</p>) : <p className="px-4 py-3 text-sm text-gray-500">Nothing stands out.</p>}</Group>
             </div>
+            <Link to={`/trades/new?sym=${encodeURIComponent(a.sym)}&entry=${a.close}&sl=${p.sl}&t1=${p.t1}&t2=${p.t2}`} className="block w-full h-12 rounded-2xl bg-blue-600 text-white font-bold text-center leading-[3rem]">I bought this: log a trade</Link>
             <p className="text-xs text-gray-400">Levels are worked out from daily prices with fixed rules. This is research to support your own decision, not investment advice.</p>
         </>
     );
