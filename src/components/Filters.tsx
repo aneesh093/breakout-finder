@@ -1,6 +1,7 @@
 import { Search, X } from 'lucide-react';
 import type { Cap } from '../lib/types';
 import { cn } from '../lib/utils';
+import { useStore } from '../store';
 
 export type FilterState = { q: string; caps: Set<Cap>; verdicts: Set<string> };
 export const emptyFilters = (): FilterState => ({ q: '', caps: new Set(), verdicts: new Set() });
@@ -13,6 +14,7 @@ const Chip = ({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 );
 
 export function Filters({ f, set, verdicts }: { f: FilterState; set: (f: FilterState) => void; verdicts?: boolean }) {
+    const caps = useStore().market === 'IN'; // the US list is the S&P 500, all large caps
     const toggle = <T,>(s: Set<T>, v: T) => { const n = new Set(s); if (n.has(v)) n.delete(v); else n.add(v); return n; };
     return (
         <div className="space-y-2.5 mb-4">
@@ -23,8 +25,8 @@ export function Filters({ f, set, verdicts }: { f: FilterState; set: (f: FilterS
             </label>
             <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">
                 {verdicts && (['Take', 'Watch'] as const).map((v) => <Chip key={v} on={f.verdicts.has(v)} onClick={() => set({ ...f, verdicts: toggle(f.verdicts, v) })}>{v}</Chip>)}
-                {verdicts && <span className="w-px bg-gray-200 dark:bg-slate-700 shrink-0 my-1" />}
-                {(['L', 'M', 'S'] as const).map((c) => <Chip key={c} on={f.caps.has(c)} onClick={() => set({ ...f, caps: toggle(f.caps, c) })}>{{ L: 'Large cap', M: 'Mid cap', S: 'Small cap' }[c]}</Chip>)}
+                {verdicts && caps && <span className="w-px bg-gray-200 dark:bg-slate-700 shrink-0 my-1" />}
+                {caps && (['L', 'M', 'S'] as const).map((c) => <Chip key={c} on={f.caps.has(c)} onClick={() => set({ ...f, caps: toggle(f.caps, c) })}>{{ L: 'Large cap', M: 'Mid cap', S: 'Small cap' }[c]}</Chip>)}
             </div>
         </div>
     );

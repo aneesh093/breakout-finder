@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useStore } from '../store';
-import { Empty, MissedCard, NearCard, SupportCard } from '../components/Cards';
+import { Empty, MissedCard, NearCard, NoScan, SupportCard } from '../components/Cards';
 import { Filters, emptyFilters, matches } from '../components/Filters';
 
 export function NearList() {
     const { data } = useStore();
     const [f, setF] = useState(emptyFilters);
-    if (!data) return <Empty>Loading…</Empty>;
+    if (!data) return <NoScan />;
     const list = data.near.filter((x) => matches(f, x));
     return (
         <div className="pb-12">
@@ -19,7 +19,7 @@ export function NearList() {
 
 export function MissedList() {
     const { data } = useStore();
-    if (!data) return <Empty>Loading…</Empty>;
+    if (!data) return <NoScan />;
     return (
         <div className="pb-12">
             <h2 className="text-lg font-bold mb-3">Missed, wait for a retest</h2>
@@ -31,7 +31,7 @@ export function MissedList() {
 export function SupportList() {
     const { data } = useStore();
     const [f, setF] = useState(emptyFilters);
-    if (!data) return <Empty>Loading…</Empty>;
+    if (!data) return <NoScan />;
     if (!data.support) return <Empty>Tap Update to run a scan that includes support levels.</Empty>;
     const list = data.support.filter((x) => matches(f, x));
     const take = data.support.filter((x) => x.verdict === 'Take').length;

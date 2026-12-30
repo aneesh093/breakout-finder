@@ -1,6 +1,8 @@
-// Breakout scan of Nifty 100 + Midcap 150 + Smallcap 250.
+// Breakout scan of Nifty 100 + Midcap 150 + Smallcap 250 (India) or the S&P 500 (US).
 // Shared by the live server function (api/scan.ts) and the daily job (scripts/scan.ts).
 import universe from './universe.js';
+import universeUs from './universe-us.js';
+import { MARKETS, marketDate, marketMinutes, marketOf, yahooSymbol, type Market } from './market.js';
 import type { Breakout, Cap, Missed, Near, ScanData, Support } from './types.js';
 
 export type Bar = { t: number; h: number; l: number; c: number; v: number };
@@ -10,11 +12,9 @@ type Metrics = {
     L: number; prevC: number; swingLow: number; hi20h: number;
 };
 
-const U = universe;
-export const INFO = new Map(U.map(([s, name, sector, cap]) => [s, { name, sector, cap }]));
-const MIN_ADV: Record<Cap, number> = { L: 25, M: 25, S: 10 };
+const UNIVERSE = { IN: universe, US: universeUs };
+export const INFO = new Map([...universe, ...universeUs].map(([s, name, sector, cap]) => [s, { name, sector, cap }]));
 export const SL_PCT: Record<Cap, number> = { L: 0.05, M: 0.07, S: 0.08 };
-const IST_MS = 5.5 * 3600 * 1000;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export async function fetchBars(symbol: string): Promise<Bar[] | null> {
@@ -56,15 +56,15 @@ export function rsi14(closes: number[]): number {
     return l === 0 ? 100 : 100 - 100 / (1 + g / l);
 }
 
-function metrics(b: Bar[]): Metrics | null {
+function metrics(b: Bar[], m: Market): Metrics | null {
     const n = b.length - 1;
     if (n < 225) return null;
     const c = b.map((x) => x.c), h = b.map((x) => x.h), v = b.map((x) => x.v);
     const C = c[n], H = h[n], L = b[n].l, V = v[n];
     const av20 = v.slice(n - 20, n).reduce((a, x) => a + x, 0) / 20;
-    const adv = b.slice(n - 20, n).reduce((a, x) => a + x.c * x.v, 0) / 20 / 1e7;
+    const adv = b.slice(n - 20, n).reduce((a, x) => a + x.c * x.v, 0) / 20 / MARKETS[m].advUnit;
     return {
-        d: new Date(b[n].t * 1000 + IST_MS).toISOString().slice(0, 10),
+        d: marketDate(b[n].t * 1000, m),
         C: r2(C), chg: r2((C / c[n - 1] - 1) * 100),
         hi20: r2(Math.max(...c.slice(n - 20, n))), hi52: r2(Math.max(...h.slice(Math.max(0, n - 250), n))),
         volX: av20 ? r2(V / av20) : 0, adv: Math.round(adv * 10) / 10,
@@ -83,7 +83,7 @@ async function pool<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): P
 }
 
 const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) / 2)]; };
-const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const fmtIn = (m: Market) => (n: number) => MARKETS[m].cur + n.toLocaleString(MARKETS[m].locale, { maximumFractionDigits: 2 });
 
 /**
  * Pullback to support in an uptrend: today's low touched the 20/50/200-DMA or the recent swing low (within 1.5%)
@@ -91,6 +91,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 
  * "Bounce" = closed up on the day in the upper half of its range.
  */
 function supportSetup(sym: string, name: string, sector: string, x: Metrics & { cap: Cap }, ss: Breakout['strength']): Support | null {
+    const fmt = fmtIn(marketOf(sym));
     const uptrend = x.C > x.s200 && (x.s50 > x.s200 || x.s200 >= x.s200p);
     if (!uptrend) return null;
     const pullback = (1 - x.C / x.hi20h) * 100;
@@ -106,24 +107,25 @@ function supportSetup(sym: string, name: string, sector: string, x: Metrics & { 
     const valid = res >= t1;
     const t2 = r2(Math.min(x.C + 3 * risk, Math.max(res, t1)));
     let verdict: Support['verdict'] = 'Take', note: string;
-    if (!valid) { verdict = 'Watch'; note = `52-week high ₹${fmt(res)} sits below Target 1, so the 1:2 rule fails.`; }
+    if (!valid) { verdict = 'Watch'; note = `52-week high ${fmt(res)} sits below Target 1, so the 1:2 rule fails.`; }
     else if (!bounce) { verdict = 'Watch'; note = `Holding the ${supportType} but no bounce yet. Wait for a green close in the top half of the day's range.`; }
-    else note = `Bounced off the ${supportType} (₹${fmt(level)}) with a green close.`;
+    else note = `Bounced off the ${supportType} (${fmt(level)}) with a green close.`;
     const supGap = ((x.C - level) / x.C) * 100;
-    if (supGap < p * 100) note += ` A close below ₹${fmt(level)} would also break support, before the ${Math.round(p * 100)}% stop.`;
+    if (supGap < p * 100) note += ` A close below ${fmt(level)} would also break support, before the ${Math.round(p * 100)}% stop.`;
     const rank = { '50-DMA': 1.5, '200-DMA': 1.5, 'Swing low': 1, '20-DMA': 0.75 }[supportType];
     const score = rank + { Leading: 1.5, Neutral: 0.75, Lagging: 0 }[ss] + (bounce ? 1.5 : 0) + (valid ? 2 : 0) + (x.cap === 'M' ? 0.3 : 0) + Math.min(x.volX, 2) * 0.5;
     return { sym, name, sector, cap: x.cap, close: x.C, chg: x.chg, supportType, support: level, aboveSupport: r2(supGap), pullback: r2(pullback), rsi: x.rsi, bounce, entry: x.C, sl, slPct: p * 100, t1, t2, res, valid, verdict, note, score: r2(score) };
 }
 
-export async function runScan(concurrency = 12): Promise<ScanData> {
-    const tickers = [...U.map(([s]) => s + '.NS'), '^NSEI', '^NSEMDCP50'];
+export async function runScan(concurrency = 12, market: Market = 'IN'): Promise<ScanData> {
+    const K = MARKETS[market], U = UNIVERSE[market], fmt = fmtIn(market);
+    const tickers = [...U.map(([s]) => yahooSymbol(s)), K.index, K.index2];
     const bars = await pool(tickers, concurrency, fetchBars);
     const raw = new Map(tickers.map((t, i) => [t, bars[i]]));
     const M = new Map<string, Metrics & { cap: Cap }>();
     for (const [s, , , cap] of U) {
-        const b = raw.get(s + '.NS');
-        const m = b ? metrics(b) : null;
+        const b = raw.get(yahooSymbol(s));
+        const m = b ? metrics(b, market) : null;
         if (m) M.set(s, { ...m, cap });
     }
     if (M.size < 100) throw new Error(`Only ${M.size} stocks downloaded`);
@@ -137,13 +139,13 @@ export async function runScan(concurrency = 12): Promise<ScanData> {
     const bySector = new Map<string, number[]>();
     for (const [s, x] of M) { const sec = INFO.get(s)!.sector; bySector.set(sec, [...(bySector.get(sec) || []), x.r21]); }
     const sr = [...bySector.entries()].filter(([, a]) => a.length >= 3).map(([k, a]) => [k, r2(median(a))] as [string, number]).sort((a, b) => b[1] - a[1]);
-    const lead = new Set(sr.slice(0, 5).map((x) => x[0])), lag = new Set(sr.slice(-5).map((x) => x[0]));
+    const lead = new Set(sr.slice(0, K.sectorRank).map((x) => x[0])), lag = new Set(sr.slice(-K.sectorRank).map((x) => x[0]));
     const strength = (sec: string) => (lead.has(sec) ? 'Leading' : lag.has(sec) ? 'Lagging' : 'Neutral') as Breakout['strength'];
 
     const breakouts: Breakout[] = [], near: Near[] = [], missed: Missed[] = [], support: Support[] = [];
     for (const [s, x] of M) {
         if (x.d !== date) continue;
-        if (x.adv < MIN_ADV[x.cap]) continue;
+        if (x.adv < K.minAdv[x.cap]) continue;
         const { name, sector } = INFO.get(s)!;
         const sup = supportSetup(s, name, sector, x, strength(sector));
         if (sup) support.push(sup);
@@ -163,9 +165,9 @@ export async function runScan(concurrency = 12): Promise<ScanData> {
             if (res !== null && valid) t2 = r2(Math.min(t2, res));
             const ss = strength(sector);
             let verdict: Breakout['verdict'], note: string;
-            if (!valid) { verdict = 'Watch'; note = `52-week high ₹${fmt(res!)} sits below Target 1, so the 1:2 rule fails. Wait for a close above it.`; }
+            if (!valid) { verdict = 'Watch'; note = `52-week high ${fmt(res!)} sits below Target 1, so the 1:2 rule fails. Wait for a close above it.`; }
             else if (x.rsi > 75) { verdict = 'Watch'; note = 'RSI above 75: extended. Wait for a pause or small pullback.'; }
-            else { verdict = 'Take'; note = 'Passes every filter.' + (type === '52W' ? ' No overhead resistance (fresh 52-week high).' : ` Next resistance ₹${fmt(res!)} (52-week high) is above Target 1.`); }
+            else { verdict = 'Take'; note = 'Passes every filter.' + (type === '52W' ? ' No overhead resistance (fresh 52-week high).' : ` Next resistance ${fmt(res!)} (52-week high) is above Target 1.`); }
             const score = Math.min(x.volX, 4) + { Leading: 1.5, Neutral: 0.75, Lagging: 0 }[ss] + (type === '52W' ? 1.5 : Math.max(0, 1.5 - (x.hi52 / x.C - 1) * 10)) + (valid ? 2 : 0) + (x.cap === 'M' ? 0.3 : 0);
             breakouts.push({ sym: s, name, sector, strength: ss, cap: x.cap, close: x.C, chg: x.chg, type, level, ext, volx: x.volX, rsi: x.rsi, closepos: x.cp, adv: x.adv, entry: x.C, entryLo: level, sl, slPct: p * 100, t1, t2, res, valid, verdict, note, score: r2(score) });
         } else {
@@ -179,25 +181,24 @@ export async function runScan(concurrency = 12): Promise<ScanData> {
     support.sort((a, b) => Number(a.verdict !== 'Take') - Number(b.verdict !== 'Take') || b.score - a.score);
 
     // Market context
-    const nowIst = new Date(Date.now() + IST_MS);
-    const today = nowIst.toISOString().slice(0, 10);
-    const mins = nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes();
-    const provisional = date === today && mins >= 555 && mins < 930; // 9:15 AM to 3:30 PM IST
-    const idx = (t: string) => { const b = raw.get(t); return b ? metrics(b) : null; };
-    const nifty = idx('^NSEI'), mid = idx('^NSEMDCP50');
+    const now = Date.now(), mins = marketMinutes(now, market);
+    const provisional = date === marketDate(now, market) && mins >= K.open && mins < K.close;
+    const idx = (t: string) => { const b = raw.get(t); return b ? metrics(b, market) : null; };
+    const nifty = idx(K.index), mid = idx(K.index2);
+    const whole = (n: number) => Math.round(n).toLocaleString(K.locale);
     const pos = (x: Metrics) => (x.C > x.s20 && x.C > x.s50 ? 'above' : x.C < x.s20 && x.C < x.s50 ? 'below' : 'mixed against');
     const all = [...M.values()];
-    let market = '';
+    let summary = '';
     if (nifty && mid) {
-        market = `Nifty 50 ${provisional ? 'is at' : 'closed at'} ${Math.round(nifty.C).toLocaleString('en-IN')}, ${pos(nifty)} its 20-DMA (${Math.round(nifty.s20).toLocaleString('en-IN')}) and 50-DMA (${Math.round(nifty.s50).toLocaleString('en-IN')}); ${nifty.r21 > 0 ? '+' : ''}${nifty.r21.toFixed(1)}% over the past month and ${nifty.r5 > 0 ? '+' : ''}${nifty.r5.toFixed(1)}% this week. Nifty Midcap 50 is ${pos(mid)} both averages. ${all.filter((x) => x.C > x.s50).length} of ${all.length} stocks are above their 50-DMA.`;
-        if (pos(nifty) === 'below') market += ' Breakouts fail more often when the market is below these averages.';
+        summary = `${K.indexName} ${provisional ? 'is at' : 'closed at'} ${whole(nifty.C)}, ${pos(nifty)} its 20-DMA (${whole(nifty.s20)}) and 50-DMA (${whole(nifty.s50)}); ${nifty.r21 > 0 ? '+' : ''}${nifty.r21.toFixed(1)}% over the past month and ${nifty.r5 > 0 ? '+' : ''}${nifty.r5.toFixed(1)}% this week. ${K.index2Name} is ${pos(mid)} both averages. ${all.filter((x) => x.C > x.s50).length} of ${all.length} stocks are above their 50-DMA.`;
+        if (pos(nifty) === 'below') summary += ' Breakouts fail more often when the market is below these averages.';
     }
-    if (provisional) market = 'Market is open, so these are live prices and the list can change by the 3:30 PM close. ' + market;
+    if (provisional) summary = `Market is open, so these are live prices and the list can change by the ${K.closeText}. ` + summary;
 
     return {
         meta: {
             date, generated: new Date().toISOString(), provisional, scanned: M.size, universe: U.length,
-            source: 'Yahoo Finance daily prices; Nifty index lists from niftyindices.com', market,
+            source: K.source, market: summary, indexName: K.indexName,
             lead: sr.slice(0, 3), lag: sr.slice(-3),
             nifty: nifty ? { close: nifty.C, chg: nifty.chg, above20: nifty.C > nifty.s20, above50: nifty.C > nifty.s50, r21: nifty.r21 } : undefined,
             breadth: { above50: all.filter((x) => x.C > x.s50).length, total: all.length },

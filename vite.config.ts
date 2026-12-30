@@ -11,7 +11,7 @@ export default defineConfig({
       manifest: {
         name: 'Breakout Finder',
         short_name: 'Breakouts',
-        description: 'Daily breakout stocks from the Nifty 500 with entry, stop-loss and targets',
+        description: 'Daily breakout stocks from the Nifty 500 and S&P 500 with entry, stop-loss and targets',
         theme_color: '#ffffff',
         background_color: '#f9fafb',
         display: 'standalone',
@@ -23,8 +23,8 @@ export default defineConfig({
       workbox: {
         // Never serve the scan data or the live scan from the offline cache
         navigateFallbackDenylist: [/^\/api\//],
-        runtimeCaching: [{ urlPattern: /\/data\.json$/, handler: 'NetworkFirst', options: { cacheName: 'scan-data' } }],
-        globIgnores: ['**/data.json'],
+        runtimeCaching: [{ urlPattern: /\/data(-us)?\.json$/, handler: 'NetworkFirst', options: { cacheName: 'scan-data' } }],
+        globIgnores: ['**/data.json', '**/data-us.json'],
       },
     }),
   ],

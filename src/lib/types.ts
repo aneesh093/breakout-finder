@@ -18,6 +18,8 @@ export interface ScanData {
     meta: {
         date: string; generated?: string; provisional?: boolean; scanned: number; universe: number;
         source: string; market: string; lead: [string, number][]; lag: [string, number][];
+        /** The market's main index (named for the first market, Nifty 50); indexName says which one it is */
+        indexName?: string;
         nifty?: { close: number; chg: number; above20: boolean; above50: boolean; r21: number }; breadth?: { above50: number; total: number };
     };
     breakouts: Breakout[]; near: Near[]; missed: Missed[]; support?: Support[];
@@ -35,7 +37,7 @@ export interface StockAnalysis {
     plan: { entry: number; trigger: string; sl: number; slPct: number; t1: number; t2: number; rr: number; valid: boolean; blocker: number | null };
     verdict: 'Take' | 'Watch' | 'Avoid'; bull: string[]; bear: string[];
     spark: number[];
-    /** last 30 sessions, IST date, high, low, close: used to check if a trade's stop or target was touched */
+    /** last 30 sessions, exchange date, high, low, close: used to check if a trade's stop or target was touched */
     recent?: { d: string; h: number; l: number; c: number }[];
 }
 export interface NewsItem { title: string; link: string; source: string; date: string }

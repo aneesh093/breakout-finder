@@ -1,7 +1,8 @@
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, ChevronRight, Monitor, Moon, ShieldAlert, Sun, Wallet, type LucideIcon } from 'lucide-react';
 import { useStore } from '../store';
-import { cn, inr } from '../lib/utils';
+import { cn } from '../lib/utils';
+import { priceFmt } from '../lib/market';
 import { Group } from '../components/SubPage';
 
 function Row({ icon: Icon, title, description, path, tint }: { icon: LucideIcon; title: string; description: string; path: string; tint: string }) {
@@ -21,8 +22,9 @@ function Row({ icon: Icon, title, description, path, tint }: { icon: LucideIcon;
 }
 
 export function Settings() {
-    const { sizing, theme, setTheme } = useStore();
-    const sizingText = sizing.method === 'fixed' ? `${inr(sizing.fixedAmt)} per trade` : `${inr(sizing.capital)} capital · ${sizing.riskPct}% risk per trade`;
+    const { sizing, theme, setTheme, market } = useStore();
+    const fm = priceFmt(market);
+    const sizingText = sizing.method === 'fixed' ? `${fm(sizing.fixedAmt)} per trade` : `${fm(sizing.capital)} capital · ${sizing.riskPct}% risk per trade`;
     return (
         <div className="space-y-8 pb-12">
             <div>
