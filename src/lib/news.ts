@@ -1,6 +1,7 @@
-// Headlines for one stock from Google News (India edition). Only titles and links are shown;
+// Headlines for one stock from Google News (India or US edition, by market). Only titles and links are shown;
 // tapping a headline opens the publisher's article.
 import { INFO } from './scan.js';
+import { marketOf, ticker } from './market.js';
 import type { NewsItem } from './types.js';
 
 const decode = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -10,6 +11,7 @@ const tag = (s: string, t: string) => { const m = s.match(new RegExp(`<${t}[^>]*
 export function newsQuery(sym: string) {
     const name = (INFO.get(sym) as { name: string } | undefined)?.name ?? sym;
     const main = name.replace(/\s*\(.*?\)\s*/g, ' ').trim();
+    if (marketOf(sym) === 'US') return `("${main}" OR "${ticker(sym)} stock") (share OR shares OR stock OR earnings OR NYSE OR Nasdaq) when:60d`;
     const alt = name.match(/\((.*?)\)/)?.[1];
     const terms = [main, alt].filter(Boolean).map((t) => `"${t}"`).join(' OR ');
     return `(${terms}) (share OR shares OR stock OR results OR NSE) when:60d`;
@@ -28,7 +30,7 @@ export function parseRss(xml: string): NewsItem[] {
 }
 
 export async function fetchNews(sym: string): Promise<NewsItem[]> {
-    const url = `https://news.google.com/rss/search?q=${encodeURIComponent(newsQuery(sym))}&hl=en-IN&gl=IN&ceid=IN:en`;
+    const url = `https://news.google.com/rss/search?q=${encodeURIComponent(newsQuery(sym))}&${marketOf(sym) === 'US' ? 'hl=en-US&gl=US&ceid=US:en' : 'hl=en-IN&gl=IN&ceid=IN:en'}`;
     const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' } });
     if (!r.ok) throw new Error('News feed returned ' + r.status);
     const seen = new Set<string>();

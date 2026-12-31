@@ -1,5 +1,6 @@
 // Trades the user has taken, saved on this device only.
 import { useSyncExternalStore } from 'react';
+import { marketOf, ticker } from './market';
 
 export type ExitReason = 'Target 1' | 'Target 2' | 'Stop-loss' | 'Squared off' | 'Sold';
 export interface Trade {
@@ -79,8 +80,8 @@ export function autoExit(t: Trade, bars: Bar[], today: string): Pick<Trade, 'exi
 }
 
 export function toCsv(list: Trade[]) {
-    const head = ['Symbol', 'Type', 'Side', 'Date', 'Entry', 'Qty', 'Stop-loss', 'Target 1', 'Target 2', 'Exit date', 'Exit price', 'Exit reason', 'Realised P&L', 'Notes'];
+    const head = ['Symbol', 'Type', 'Side', 'Date', 'Entry', 'Qty', 'Stop-loss', 'Target 1', 'Target 2', 'Exit date', 'Exit price', 'Exit reason', 'Realised P&L', 'Notes', 'Currency'];
     const esc = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    const rows = list.map((t) => [t.sym, t.kind ?? 'swing', t.side ?? 'long', t.buyDate, t.entry, t.qty, t.sl, t.t1, t.t2, t.exitDate, t.exitPrice, t.exitReason, isClosed(t) ? Math.round(realised(t)) : '', t.notes]);
+    const rows = list.map((t) => [ticker(t.sym), t.kind ?? 'swing', t.side ?? 'long', t.buyDate, t.entry, t.qty, t.sl, t.t1, t.t2, t.exitDate, t.exitPrice, t.exitReason, isClosed(t) ? (marketOf(t.sym) === 'US' ? Math.round(realised(t) * 100) / 100 : Math.round(realised(t))) : '', t.notes, marketOf(t.sym) === 'US' ? 'USD' : 'INR']);
     return [head, ...rows].map((r) => r.map(esc).join(',')).join('\n');
 }

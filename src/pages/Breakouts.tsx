@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownRight, ArrowUpRight, Check, X } from 'lucide-react';
 import { useStore } from '../store';
-import { BreakoutCard, Empty, MissedCard } from '../components/Cards';
+import { BreakoutCard, Empty, MissedCard, NoScan } from '../components/Cards';
 import { Filters, emptyFilters, matches } from '../components/Filters';
 import { cn, shortSector } from '../lib/utils';
+import { MARKETS } from '../lib/market';
 import type { ScanData } from '../lib/types';
 
 export function Breakouts() {
     const { data } = useStore();
     const [f, setF] = useState(emptyFilters);
-    if (!data) return <Empty>Loading the latest scan…</Empty>;
+    if (!data) return <NoScan />;
     const take = data.breakouts.filter((b) => b.verdict === 'Take').length;
     const supTake = (data.support ?? []).filter((b) => b.verdict === 'Take').length;
     const list = data.breakouts.filter((b) => matches(f, b));
@@ -55,6 +56,7 @@ export function Breakouts() {
 }
 
 function Market({ data }: { data: ScanData }) {
+    const K = MARKETS[useStore().market];
     const { nifty, breadth, lead, lag } = data.meta;
     if (!nifty || !breadth) return <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-4 text-xs text-gray-500">{data.meta.market}</div>;
     const pct = Math.round((breadth.above50 / breadth.total) * 100);
@@ -65,8 +67,8 @@ function Market({ data }: { data: ScanData }) {
         <section className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-4 space-y-4">
             <div className="flex items-start justify-between gap-3">
                 <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Nifty 50</p>
-                    <p className="text-xl font-bold tabular">{Math.round(nifty.close).toLocaleString('en-IN')}
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">{K.indexName}</p>
+                    <p className="text-xl font-bold tabular">{Math.round(nifty.close).toLocaleString(K.locale)}
                         <span className={cn('ml-2 text-sm font-semibold', nifty.chg >= 0 ? 'text-emerald-600' : 'text-red-600')}>{nifty.chg > 0 ? '+' : ''}{nifty.chg.toFixed(2)}%</span></p>
                     <div className="flex gap-3 mt-1"><Check2 ok={nifty.above20} label="20-DMA" /><Check2 ok={nifty.above50} label="50-DMA" /></div>
                 </div>
@@ -92,8 +94,8 @@ function Market({ data }: { data: ScanData }) {
                     </div>
                 ))}
             </div>
-            {nifty && !nifty.above50 && <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950 rounded-lg px-3 py-2">Nifty is below its 50-DMA. Breakouts fail more often in this setting.</p>}
-            {data.meta.provisional && <p className="text-xs text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950 rounded-lg px-3 py-2">Market is open: these are live prices and the list can change by the 3:30 PM close.</p>}
+            {nifty && !nifty.above50 && <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950 rounded-lg px-3 py-2">{K.indexName} is below its 50-DMA. Breakouts fail more often in this setting.</p>}
+            {data.meta.provisional && <p className="text-xs text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950 rounded-lg px-3 py-2">Market is open: these are live prices and the list can change by the {K.closeText}.</p>}
         </section>
     );
 }

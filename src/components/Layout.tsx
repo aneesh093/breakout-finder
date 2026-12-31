@@ -1,9 +1,10 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { TrendingUp, Briefcase, LifeBuoy, Star, Settings, RefreshCw } from 'lucide-react';
 import { cn, scanTime } from '../lib/utils';
 
 const shortDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 const timeOnly = (iso: string) => { const d = new Date(iso); const today = new Date().toDateString() === d.toDateString(); return d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', ...(today ? {} : { day: 'numeric', month: 'short' }) }); };
+import { MARKETS, type Market } from '../lib/market';
 import { useStore } from '../store';
 
 const NAV = [
@@ -15,7 +16,9 @@ const NAV = [
 ];
 
 export function Layout() {
-    const { data, status, update } = useStore();
+    const { data, status, update, market, setMarket } = useStore();
+    const { pathname } = useLocation();
+    const onStock = /^\/(stock\/|trades\/.)/.test(pathname); // these pages belong to one stock, so its own market applies
     const busy = status.kind === 'updating';
     return (
         <div className="flex flex-col min-h-screen bg-gray-50 text-gray-900 dark:bg-slate-950 dark:text-gray-100">
@@ -44,8 +47,17 @@ export function Layout() {
                             <RefreshCw size={18} className={cn(busy && 'animate-spin')} /> {busy ? 'Updating' : 'Update'}
                         </button>
                     </header>
+                    {!onStock && (
+                        <div className="grid grid-cols-2 p-1 rounded-2xl bg-gray-100 dark:bg-slate-800 mb-4" role="group" aria-label="Market">
+                            {(Object.keys(MARKETS) as Market[]).map((m) => (
+                                <button key={m} onClick={() => setMarket(m)} aria-pressed={market === m} className={cn('h-9 rounded-xl text-sm font-semibold', market === m ? 'bg-white dark:bg-slate-950 shadow-sm' : 'text-gray-500')}>
+                                    {MARKETS[m].label} <span className="text-xs font-normal text-gray-400">{MARKETS[m].listName}</span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     <UpdateNotice />
-                    <Outlet />
+                    <Outlet key={onStock ? 'stock' : market} />
                 </div>
             </main>
 

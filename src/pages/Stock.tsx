@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ExternalLink, RefreshCw, Star } from 'lucide-react';
-import universe from '../lib/universe';
-import type { Cap, Level, NewsItem, StockAnalysis } from '../lib/types';
-import { CAP_NAME, cn, inr, positionSize, shortSector } from '../lib/utils';
+import { BY } from '../lib/stocks';
+import { advFmt, marketOf, priceFmt, ticker } from '../lib/market';
+import type { Level, NewsItem, StockAnalysis } from '../lib/types';
+import { CAP_NAME, cn, positionSize, shortSector } from '../lib/utils';
 import { useApi } from '../lib/useApi';
 import { useStore } from '../store';
 import { Tag } from '../components/Cards';
@@ -11,7 +12,6 @@ import { Group, SubPage } from '../components/SubPage';
 import { Spark } from '../components/Spark';
 import { verdictTone } from './Watchlist';
 
-const BY = new Map((universe as [string, string, string, Cap][]).map((u) => [u[0], u]));
 const sign = (n: number) => (n > 0 ? '+' : '') + n.toFixed(1) + '%';
 const ago = (iso: string) => {
     const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -19,10 +19,10 @@ const ago = (iso: string) => {
     return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 };
 
-const LevelRow = ({ l, tone }: { l: Level; tone: 'g' | 'r' }) => (
+const LevelRow = ({ l, tone, fm }: { l: Level; fm: (n: number) => string; tone: 'g' | 'r' }) => (
     <div className="px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3"><span className={cn('w-2 h-2 rounded-full', tone === 'g' ? 'bg-emerald-500' : 'bg-red-500')} /><span className="text-sm">{l.kind}</span></div>
-        <div className="text-right"><span className="font-bold tabular text-sm">{inr(l.price)}</span><span className="text-xs text-gray-500 ml-2 tabular">{sign(l.dist)}</span></div>
+        <div className="text-right"><span className="font-bold tabular text-sm">{fm(l.price)}</span><span className="text-xs text-gray-500 ml-2 tabular">{sign(l.dist)}</span></div>
     </div>
 );
 
@@ -31,15 +31,16 @@ const Stat = ({ k, v, tone }: { k: string; v: string; tone?: 'g' | 'r' }) => (
 );
 
 function Analysis({ a }: { a: StockAnalysis }) {
-    const { sizing } = useStore();
+    const m = marketOf(a.sym), fm = priceFmt(m);
+    const sizing = useStore().sizings[m];
     const p = a.plan;
     const q = positionSize(p.entry, p.sl, sizing);
-    const vsDma = (d: number) => `${inr(d)} · ${a.close >= d ? 'above' : 'below'}`;
+    const vsDma = (d: number) => `${fm(d)} · ${a.close >= d ? 'above' : 'below'}`;
     return (
         <>
             <div className="bg-white dark:bg-slate-900 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm p-4">
                 <div className="flex items-end justify-between">
-                    <div><p className="text-3xl font-black tabular">{inr(a.close)}</p><p className={cn('text-sm font-semibold', a.chg >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')}>{sign(a.chg)} today</p></div>
+                    <div><p className="text-3xl font-black tabular">{fm(a.close)}</p><p className={cn('text-sm font-semibold', a.chg >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')}>{sign(a.chg)} today</p></div>
                     <div className="flex flex-col items-end gap-1"><Tag tone={verdictTone(a.verdict)}>{a.verdict}</Tag><Tag tone="blue">{a.setup}</Tag></div>
                 </div>
                 <Spark data={a.spark} supports={a.supports} resistances={a.resistances} />
@@ -47,22 +48,22 @@ function Analysis({ a }: { a: StockAnalysis }) {
             </div>
 
             <Group title="Resistance (above)" note={a.resistances.length ? undefined : 'No resistance overhead: the stock is at or near its 52-week high.'}>
-                {[...a.resistances].reverse().map((l) => <LevelRow key={l.kind + l.price} l={l} tone="r" />)}
+                {[...a.resistances].reverse().map((l) => <LevelRow key={l.kind + l.price} l={l} fm={fm} tone="r" />)}
             </Group>
             <Group title="Support (below)">
-                {a.supports.map((l) => <LevelRow key={l.kind + l.price} l={l} tone="g" />)}
+                {a.supports.map((l) => <LevelRow key={l.kind + l.price} l={l} fm={fm} tone="g" />)}
             </Group>
 
-            <Group title="Trade plan" note={p.valid ? undefined : `Not valid at 1:2: resistance at ${inr(p.blocker ?? 0)} is below Target 1.`}>
+            <Group title="Trade plan" note={p.valid ? undefined : `Not valid at 1:2: resistance at ${fm(p.blocker ?? 0)} is below Target 1.`}>
                 <div className="p-4 space-y-3">
                     <p className="text-sm"><span className="text-gray-500">Trigger: </span><b>{p.trigger}</b></p>
                     <div className="grid grid-cols-2 gap-2 text-sm">
-                        <div className="rounded-xl bg-gray-50 dark:bg-slate-800 p-3"><p className="text-[11px] text-gray-400">Entry</p><p className="font-bold tabular">{inr(p.entry)}</p></div>
-                        <div className="rounded-xl bg-red-50 dark:bg-red-950/50 p-3"><p className="text-[11px] text-gray-400">Stop-loss ({p.slPct}%)</p><p className="font-bold tabular text-red-600 dark:text-red-400">{inr(p.sl)}</p></div>
-                        <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 p-3"><p className="text-[11px] text-gray-400">Target 1 (2R)</p><p className="font-bold tabular text-emerald-600 dark:text-emerald-400">{inr(p.t1)}</p></div>
-                        <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 p-3"><p className="text-[11px] text-gray-400">Target 2</p><p className="font-bold tabular text-emerald-600 dark:text-emerald-400">{inr(p.t2)}</p></div>
+                        <div className="rounded-xl bg-gray-50 dark:bg-slate-800 p-3"><p className="text-[11px] text-gray-400">Entry</p><p className="font-bold tabular">{fm(p.entry)}</p></div>
+                        <div className="rounded-xl bg-red-50 dark:bg-red-950/50 p-3"><p className="text-[11px] text-gray-400">Stop-loss ({p.slPct}%)</p><p className="font-bold tabular text-red-600 dark:text-red-400">{fm(p.sl)}</p></div>
+                        <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 p-3"><p className="text-[11px] text-gray-400">Target 1 (2R)</p><p className="font-bold tabular text-emerald-600 dark:text-emerald-400">{fm(p.t1)}</p></div>
+                        <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 p-3"><p className="text-[11px] text-gray-400">Target 2</p><p className="font-bold tabular text-emerald-600 dark:text-emerald-400">{fm(p.t2)}</p></div>
                     </div>
-                    <p className="text-xs text-gray-500">Reward to risk up to the first resistance: {p.rr}R{q && a.verdict !== 'Avoid' ? ` · ${q.qty} shares (${inr(q.invested)}) with your sizing` : ''}</p>
+                    <p className="text-xs text-gray-500">Reward to risk up to the first resistance: {p.rr}R{q && a.verdict !== 'Avoid' ? ` · ${q.qty} shares (${fm(q.invested)}) with your sizing` : ''}</p>
                 </div>
             </Group>
 
@@ -74,10 +75,10 @@ function Analysis({ a }: { a: StockAnalysis }) {
                     <Stat k="50-DMA" v={vsDma(a.dma.d50)} />
                     <Stat k="200-DMA" v={`${vsDma(a.dma.d200)}${a.dma.rising200 ? ' ↑' : ' ↓'}`} />
                     <Stat k="Volume vs 20-day avg" v={a.volx + '×'} tone={a.volx >= 1.5 ? 'g' : undefined} />
-                    <Stat k="52-week high" v={`${inr(a.hi52)} (${sign(a.fromHi52)})`} />
-                    <Stat k="52-week low" v={inr(a.lo52)} />
+                    <Stat k="52-week high" v={`${fm(a.hi52)} (${sign(a.fromHi52)})`} />
+                    <Stat k="52-week low" v={fm(a.lo52)} />
                     <Stat k="1 week / 1 month" v={`${sign(a.r5)} / ${sign(a.r21)}`} />
-                    <Stat k="3 months · traded/day" v={`${sign(a.r63)} · ₹${a.adv} Cr`} />
+                    <Stat k="3 months · traded/day" v={`${sign(a.r63)} · ${advFmt(m)(a.adv)}`} />
                 </div>
             </Group>
 
@@ -125,7 +126,7 @@ export function StockPage() {
     const { data: a, error, loading, reload } = useApi<StockAnalysis>(tab === 'analysis' ? `/api/stock?sym=${encodeURIComponent(sym)}` : null);
     const on = stars.has(sym);
     return (
-        <SubPage title={u?.[1] ?? sym} subtitle={u ? `${sym} · ${CAP_NAME[u[3]]} cap · ${shortSector(u[2])}` : sym}>
+        <SubPage title={u?.[1] ?? ticker(sym)} subtitle={u ? `${ticker(sym)} · ${CAP_NAME[u[3]]} cap · ${shortSector(u[2])}` : ticker(sym)}>
             <div className="flex items-center gap-2 -mt-3">
                 <div className="flex-1 grid grid-cols-2 p-1 rounded-2xl bg-gray-100 dark:bg-slate-800">
                     {(['analysis', 'news'] as const).map((t) => (
@@ -138,7 +139,7 @@ export function StockPage() {
             </div>
             {tab === 'news' ? <News sym={sym} /> : (
                 <>
-                    {a ? <Analysis a={a} /> : loading ? <p className="text-sm text-gray-500">Analysing {sym}…</p> : null}
+                    {a ? <Analysis a={a} /> : loading ? <p className="text-sm text-gray-500">Analysing {ticker(sym)}…</p> : null}
                     {error && <div className="flex items-center justify-between gap-3 text-sm text-amber-600"><span>{error}</span><button onClick={reload} className="font-semibold text-blue-600">Retry</button></div>}
                 </>
             )}

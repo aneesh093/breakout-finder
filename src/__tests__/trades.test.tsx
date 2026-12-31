@@ -15,7 +15,7 @@ it('works out the trade status', () => {
     expect(tradeStatus(t, 105)).toBe('In profit');
     expect(tradeStatus(t, 115)).toBe('Target 1 hit');
     expect(tradeStatus(t, 125)).toBe('Target 2 hit');
-    expect(toCsv([{ ...t, exitPrice: 110, exitDate: '2026-12-05', exitReason: 'Sold', notes: 'a, b' }]).split('\n')[1]).toBe('X,swing,long,2026-12-01,100,10,93,114,121,2026-12-05,110,Sold,100,"a, b"');
+    expect(toCsv([{ ...t, exitPrice: 110, exitDate: '2026-12-05', exitReason: 'Sold', notes: 'a, b' }]).split('\n')[1]).toBe('X,swing,long,2026-12-01,100,10,93,114,121,2026-12-05,110,Sold,100,"a, b",INR');
     const short = { ...t, kind: 'intraday' as const, side: 'short' as const, sl: 101, t1: 98, t2: 97 };
     expect(tradeStatus(short, 97.5)).toBe('Target 1 hit');
     expect(tradeStatus(short, 101.5)).toBe('Stop hit');

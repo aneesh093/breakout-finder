@@ -1,22 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Download, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
-import universe from '../lib/universe';
+import { BY, LISTS } from '../lib/stocks';
+import { MARKETS, marketDate, marketOf, pnlFmt, priceFmt, ticker, type Market } from '../lib/market';
 import type { Cap, StockAnalysis } from '../lib/types';
-import { CAP_NAME, cn, inr, shortSector } from '../lib/utils';
+import { CAP_NAME, cn, shortSector } from '../lib/utils';
 import { useApi } from '../lib/useApi';
 import { autoExit, dir, isClosed, pnlAt, realised, toCsv, trades, tradeStatus, useTrades, type Bar, type Trade } from '../lib/trades';
 import { useStore } from '../store';
 import { Avatar, Tag } from '../components/Cards';
 import { Group, SubPage } from '../components/SubPage';
 
-const U = universe as [string, string, string, Cap][];
-const BY = new Map(U.map((u) => [u[0], u]));
 const SL_PCT: Record<Cap, number> = { L: 5, M: 7, S: 8 };
 const INTRADAY_SL = 1;
 const r2 = (n: number) => Math.round(n * 100) / 100;
-export const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
-const money = (n: number) => (n >= 0 ? '+' : '−') + '₹' + Math.abs(Math.round(n)).toLocaleString('en-IN');
+/** Today's date at the exchange: a US trade taken after midnight in India still belongs to the New York day */
+const todayIn = (m: Market) => marketDate(Date.now(), m);
+/** Trades of the market on screen, so rupee and dollar totals never mix */
+const useMarketTrades = () => { const { market } = useStore(); return useTrades().filter((t) => marketOf(t.sym) === market); };
 const pctTxt = (n: number) => (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(2) + '%';
 const tone = (n: number) => (n >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400');
 const shortDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -32,6 +33,7 @@ function usePrice(sym: string) {
 }
 
 function Ladder({ t, price }: { t: Trade; price: number }) {
+    const fm = priceFmt(marketOf(t.sym));
     const lo = Math.min(t.sl, t.t2, price), hi = Math.max(t.sl, t.t2, price);
     const raw = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
     const x = (v: number) => (dir(t) === 1 ? raw(v) : 100 - raw(v)); // stop always on the left
@@ -43,7 +45,7 @@ function Ladder({ t, price }: { t: Trade; price: number }) {
                 <div className="absolute -top-1 w-1 h-4 rounded-full bg-gray-900 dark:bg-white" style={{ left: `calc(${x(price)}% - 2px)` }} aria-label="Current price" />
             </div>
             <div className="flex justify-between text-[11px] text-gray-500 mt-1.5 tabular">
-                <span>SL {inr(t.sl)}</span><span>Entry {inr(t.entry)}</span><span>T1 {inr(t.t1)}</span><span>T2 {inr(t.t2)}</span>
+                <span>SL {fm(t.sl)}</span><span>Entry {fm(t.entry)}</span><span>T1 {fm(t.t1)}</span><span>T2 {fm(t.t2)}</span>
             </div>
         </div>
     );
@@ -51,6 +53,7 @@ function Ladder({ t, price }: { t: Trade; price: number }) {
 
 function OpenTrade({ t, report }: { t: Trade; report: (id: string, v: number) => void }) {
     const navigate = useNavigate();
+    const m = marketOf(t.sym), fm = priceFmt(m), money = pnlFmt(m);
     const live = usePrice(t.sym);
     const [closing, setClosing] = useState(false);
     const [exit, setExit] = useState('');
@@ -59,20 +62,20 @@ function OpenTrade({ t, report }: { t: Trade; report: (id: string, v: number) =>
     // Book the trade into P/L as soon as its target or stop shows up in the prices
     useEffect(() => {
         if (!live) return;
-        const e = autoExit(t, live.bars, todayIST());
+        const e = autoExit(t, live.bars, todayIn(m));
         if (e) trades.update(t.id, e);
     }, [live?.bars, t]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => { if (pnl != null) report(t.id, pnl); }, [pnl]); // eslint-disable-line react-hooks/exhaustive-deps
     const st = price != null ? tradeStatus(t, price) : null;
     const stTone = st === 'Stop hit' || st === 'Near stop' ? 'red' : st === 'In loss' ? 'amber' : 'green';
-    const name = BY.get(t.sym)?.[1] ?? t.sym;
+    const name = BY.get(t.sym)?.[1] ?? ticker(t.sym);
     return (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-4">
             <div className="flex items-center gap-3">
                 <Avatar sym={t.sym} tone={pnl == null ? 'plain' : pnl >= 0 ? 'take' : 'watch'} />
                 <Link to={`/stock/${encodeURIComponent(t.sym)}`} className="min-w-0 flex-1">
                     <p className="font-bold truncate leading-tight">{name}</p>
-                    <p className="text-xs text-gray-500 truncate mt-0.5">{t.side === 'short' ? 'Sold' : 'Bought'} {t.qty} @ {inr(t.entry)} · {shortDate(t.buyDate)}</p>
+                    <p className="text-xs text-gray-500 truncate mt-0.5">{t.side === 'short' ? 'Sold' : 'Bought'} {t.qty} @ {fm(t.entry)} · {shortDate(t.buyDate)}</p>
                 </Link>
                 <div className="text-right shrink-0">
                     {pnl != null ? <>
@@ -84,14 +87,14 @@ function OpenTrade({ t, report }: { t: Trade; report: (id: string, v: number) =>
             <div className="flex flex-wrap items-center gap-1.5 mt-3">
                 {t.side === 'short' && <Tag tone="blue">Short</Tag>}
                 {st && <Tag tone={stTone}>{st}</Tag>}
-                {price != null && <span className="text-xs text-gray-500">Now {inr(price)}</span>}
+                {price != null && <span className="text-xs text-gray-500">Now {fm(price)}</span>}
                 <span className="text-xs text-gray-400 ml-auto">Books at {t.bookAt === 't2' ? 'T2' : 'T1'}</span>
             </div>
             {price != null && <Ladder t={t} price={price} />}
             {closing ? (
                 <div className="mt-3 flex items-center gap-2">
                     <input type="number" inputMode="decimal" value={exit} onChange={(e) => setExit(e.target.value)} placeholder="Exit price" aria-label="Exit price" className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 outline-none" />
-                    <button onClick={() => { const p = Number(exit); if (p > 0) trades.update(t.id, { exitPrice: p, exitDate: todayIST(), exitReason: 'Sold' }); }} className="h-10 px-4 rounded-xl bg-blue-600 text-white text-sm font-bold">Save</button>
+                    <button onClick={() => { const p = Number(exit); if (p > 0) trades.update(t.id, { exitPrice: p, exitDate: todayIn(m), exitReason: 'Sold' }); }} className="h-10 px-4 rounded-xl bg-blue-600 text-white text-sm font-bold">Save</button>
                     <button onClick={() => setClosing(false)} aria-label="Cancel" className="h-10 w-10 flex items-center justify-center text-gray-400"><X size={18} /></button>
                 </div>
             ) : (
@@ -105,7 +108,9 @@ function OpenTrade({ t, report }: { t: Trade; report: (id: string, v: number) =>
 }
 
 function OpenList({ kind }: { kind: 'swing' | 'intraday' }) {
-    const list = useTrades().filter((t) => !isClosed(t) && kindOf(t) === kind);
+    const { market } = useStore();
+    const fm = priceFmt(market), money = pnlFmt(market);
+    const list = useMarketTrades().filter((t) => !isClosed(t) && kindOf(t) === kind);
     const [vals, setVals] = useState<Record<string, number>>({});
     const report = (id: string, v: number) => setVals((cur) => (cur[id] === v ? cur : { ...cur, [id]: v }));
     const invested = list.reduce((s, t) => s + t.entry * t.qty, 0);
@@ -115,7 +120,7 @@ function OpenList({ kind }: { kind: 'swing' | 'intraday' }) {
         <>
             <div className="rounded-3xl p-5 text-white bg-gradient-to-br from-blue-600 to-indigo-700 shadow-lg shadow-blue-600/20 mb-5">
                 <p className="text-xs font-semibold text-blue-100 uppercase tracking-wider">Open {kind} trades</p>
-                <p className="text-3xl font-black tabular mt-1">{inr(invested)}</p>
+                <p className="text-3xl font-black tabular mt-1">{fm(invested)}</p>
                 <p className="text-xs text-blue-100">in {list.length} trade{list.length === 1 ? '' : 's'}</p>
                 {priced.length > 0 && <p className="mt-3 text-sm font-semibold">Running P/L <span className="font-black tabular">{money(total)}</span>{priced.length < list.length && <span className="text-blue-100 font-normal"> ({priced.length} of {list.length} priced)</span>}</p>}
             </div>
@@ -129,7 +134,9 @@ function OpenList({ kind }: { kind: 'swing' | 'intraday' }) {
 }
 
 function PnlSection() {
-    const all = useTrades().filter(isClosed);
+    const { market } = useStore();
+    const fm = priceFmt(market), money = pnlFmt(market);
+    const all = useMarketTrades().filter(isClosed);
     const [f, setF] = useState<'all' | 'swing' | 'intraday'>('all');
     const list = all.filter((t) => f === 'all' || kindOf(t) === f).sort((a, b) => (b.exitDate ?? '').localeCompare(a.exitDate ?? ''));
     const net = list.reduce((s, t) => s + realised(t), 0);
@@ -142,7 +149,7 @@ function PnlSection() {
     }, [list]);
     const exportCsv = () => {
         const url = URL.createObjectURL(new Blob([toCsv(trades.all())], { type: 'text/csv' }));
-        const a = document.createElement('a'); a.href = url; a.download = `my-trades-${todayIST()}.csv`; a.click();
+        const a = document.createElement('a'); a.href = url; a.download = `my-trades-${todayIn(market)}.csv`; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
     const reasonTone = (r?: string) => (r?.startsWith('Target') ? 'green' : r === 'Stop-loss' ? 'red' : 'gray') as 'green' | 'red' | 'gray';
@@ -174,12 +181,12 @@ function PnlSection() {
                     return (
                         <div key={t.id} className="p-4 flex items-center justify-between gap-3">
                             <div className="min-w-0">
-                                <p className="font-bold text-sm flex items-center gap-2">{t.sym} <Tag tone={reasonTone(t.exitReason)}>{t.exitReason ?? 'Sold'}</Tag></p>
-                                <p className="text-xs text-gray-500 mt-1">{kindOf(t) === 'intraday' ? 'Intraday' : 'Swing'}{t.side === 'short' ? ' short' : ''} · {t.qty} × {inr(t.entry)} → {inr(t.exitPrice!)} · {t.exitDate && shortDate(t.exitDate)}</p>
+                                <p className="font-bold text-sm flex items-center gap-2">{ticker(t.sym)} <Tag tone={reasonTone(t.exitReason)}>{t.exitReason ?? 'Sold'}</Tag></p>
+                                <p className="text-xs text-gray-500 mt-1">{kindOf(t) === 'intraday' ? 'Intraday' : 'Swing'}{t.side === 'short' ? ' short' : ''} · {t.qty} × {fm(t.entry)} → {fm(t.exitPrice!)} · {t.exitDate && shortDate(t.exitDate)}</p>
                             </div>
                             <div className="flex items-center gap-3 shrink-0">
                                 <div className="text-right"><p className={cn('font-bold tabular text-sm', tone(p))}>{money(p)}</p><p className={cn('text-xs tabular', tone(p))}>{pctTxt(((t.exitPrice! / t.entry - 1) * 100) * dir(t))}</p></div>
-                                <Link to={`/trades/${t.id}/edit`} aria-label={'Edit ' + t.sym} className="text-gray-400"><Pencil size={16} /></Link>
+                                <Link to={`/trades/${t.id}/edit`} aria-label={'Edit ' + ticker(t.sym)} className="text-gray-400"><Pencil size={16} /></Link>
                             </div>
                         </div>
                     );
@@ -194,7 +201,7 @@ type Tab = 'swing' | 'intraday' | 'pl';
 export function Trades() {
     const [qs, setQs] = useSearchParams();
     const tab = (qs.get('tab') as Tab) || 'swing';
-    const list = useTrades();
+    const list = useMarketTrades();
     const count = (k: 'swing' | 'intraday') => list.filter((t) => !isClosed(t) && kindOf(t) === k).length;
     return (
         <div className="pb-12">
@@ -238,7 +245,7 @@ export function TradeForm() {
     const { id } = useParams();
     const [qs] = useSearchParams();
     const navigate = useNavigate();
-    const { data } = useStore();
+    const { data, market, setMarket } = useStore();
     const existing = useTrades().find((t) => t.id === id);
     const [sym, setSym] = useState(existing?.sym ?? qs.get('sym') ?? '');
     const [q, setQ] = useState('');
@@ -248,7 +255,7 @@ export function TradeForm() {
     const scan = (s: string) => data && [...data.breakouts, ...(data.support ?? [])].find((x) => x.sym === s);
     const s = (n?: number) => (n == null ? '' : String(n));
     const [f, setF] = useState(() => ({
-        buyDate: existing?.buyDate ?? todayIST(), entry: s(existing?.entry) || (qs.get('entry') ?? ''), qty: s(existing?.qty),
+        buyDate: existing?.buyDate ?? todayIn(sym ? marketOf(sym) : market), entry: s(existing?.entry) || (qs.get('entry') ?? ''), qty: s(existing?.qty),
         sl: s(existing?.sl) || (qs.get('sl') ?? ''), t1: s(existing?.t1) || (qs.get('t1') ?? ''), t2: s(existing?.t2) || (qs.get('t2') ?? ''),
         notes: existing?.notes ?? '', exitPrice: s(existing?.exitPrice), exitDate: existing?.exitDate ?? '',
     }));
@@ -259,6 +266,7 @@ export function TradeForm() {
     }, [data, sym]); // eslint-disable-line react-hooks/exhaustive-deps
     const set = (k: keyof typeof f) => (v: string) => setF((cur) => ({ ...cur, [k]: v }));
     const u = BY.get(sym);
+    const mkt = sym ? marketOf(sym) : market, cur = MARKETS[mkt].cur, fm = priceFmt(mkt);
     const cap = u?.[3] ?? 'M';
     const entry = Number(f.entry);
     const k = kind === 'intraday' && side === 'short' ? -1 : 1;
@@ -273,15 +281,16 @@ export function TradeForm() {
         const x = kind === 'swing' ? scan(p) : undefined;
         if (x) setF((cur) => ({ ...cur, entry: String(x.entry), sl: String(x.sl), t1: String(x.t1), t2: String(x.t2) }));
     };
-    const hits = q.trim() ? U.filter(([a, n]) => a.toLowerCase().startsWith(q.toLowerCase()) || n.toLowerCase().includes(q.toLowerCase())).slice(0, 6) : [];
+    const hits = q.trim() ? LISTS[market].filter(([a, n]) => ticker(a).toLowerCase().startsWith(q.toLowerCase()) || n.toLowerCase().includes(q.toLowerCase())).slice(0, 6) : [];
     const num = (v: string) => Number(v);
     const m = (v: number) => v * k;
     const ok = sym && entry > 0 && num(f.qty) > 0 && num(f.sl) > 0 && m(num(f.sl)) < m(entry) && m(num(f.t1)) > m(entry) && m(num(f.t2)) >= m(num(f.t1));
     const save = () => {
         if (!ok) return;
-        const exit = f.exitPrice ? { exitPrice: num(f.exitPrice), exitDate: f.exitDate || todayIST(), exitReason: existing?.exitPrice === num(f.exitPrice) ? existing?.exitReason : 'Sold' as const } : { exitPrice: undefined, exitDate: undefined, exitReason: undefined };
+        const exit = f.exitPrice ? { exitPrice: num(f.exitPrice), exitDate: f.exitDate || todayIn(mkt), exitReason: existing?.exitPrice === num(f.exitPrice) ? existing?.exitReason : 'Sold' as const } : { exitPrice: undefined, exitDate: undefined, exitReason: undefined };
         const t = { sym, kind, side: kind === 'intraday' ? side : 'long' as const, bookAt, buyDate: f.buyDate, entry, qty: Math.floor(num(f.qty)), sl: num(f.sl), t1: num(f.t1), t2: num(f.t2), notes: f.notes.trim() || undefined, ...exit };
         if (existing) trades.update(existing.id, t); else trades.add(t);
+        if (mkt !== market) setMarket(mkt); // so the saved trade is on screen
         navigate(`/trades?tab=${t.exitPrice != null ? 'pl' : kind}`, { replace: true });
     };
     const risk = entry > 0 && num(f.sl) > 0 && num(f.qty) > 0 ? Math.abs(entry - num(f.sl)) * num(f.qty) : null;
@@ -291,7 +300,7 @@ export function TradeForm() {
                 {sym ? (
                     <div className="p-4 flex items-center gap-3">
                         <Avatar sym={sym} tone="plain" />
-                        <div className="min-w-0 flex-1"><p className="font-bold truncate">{u?.[1] ?? sym}</p><p className="text-xs text-gray-500">{sym}{u && <> · {CAP_NAME[u[3]]} cap · {shortSector(u[2])}</>}</p></div>
+                        <div className="min-w-0 flex-1"><p className="font-bold truncate">{u?.[1] ?? ticker(sym)}</p><p className="text-xs text-gray-500">{ticker(sym)}{u && <> · {CAP_NAME[u[3]]} cap · {shortSector(u[2])}</>}</p></div>
                         {!existing && <button onClick={() => setSym('')} className="text-xs font-semibold text-blue-600">Change</button>}
                     </div>
                 ) : (
@@ -300,7 +309,7 @@ export function TradeForm() {
                             <Search size={18} className="text-gray-400" />
                             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or symbol" aria-label="Search stock" className="flex-1 min-w-0 bg-transparent outline-none text-base" autoFocus />
                         </label>
-                        {hits.map(([a, n]) => <button key={a} onClick={() => pick(a)} className="w-full text-left py-2.5 border-b border-gray-50 dark:border-slate-800 last:border-0"><span className="font-semibold text-sm">{n}</span> <span className="text-xs text-gray-500">{a}</span></button>)}
+                        {hits.map(([a, n]) => <button key={a} onClick={() => pick(a)} className="w-full text-left py-2.5 border-b border-gray-50 dark:border-slate-800 last:border-0"><span className="font-semibold text-sm">{n}</span> <span className="text-xs text-gray-500">{ticker(a)}</span></button>)}
                     </div>
                 )}
             </Group>
@@ -310,16 +319,16 @@ export function TradeForm() {
             </Group>
             <Group title={side === 'short' && kind === 'intraday' ? 'Sell' : 'Purchase'}>
                 <div className="grid grid-cols-2">
-                    <Field label={side === 'short' && kind === 'intraday' ? 'Sell price (₹)' : 'Buy price (₹)'} value={f.entry} onChange={set('entry')} />
+                    <Field label={side === 'short' && kind === 'intraday' ? `Sell price (${cur})` : `Buy price (${cur})`} value={f.entry} onChange={set('entry')} />
                     <Field label="Quantity" value={f.qty} onChange={set('qty')} />
                 </div>
                 <Field label="Date" type="date" value={f.buyDate} onChange={set('buyDate')} />
             </Group>
-            <Group title="Plan" note={risk != null ? `If the stop-loss is hit you lose about ${inr(Math.round(risk))}.` : undefined}>
-                <Field label="Stop-loss (₹)" value={f.sl} onChange={set('sl')} />
+            <Group title="Plan" note={risk != null ? `If the stop-loss is hit you lose about ${fm(mkt === 'US' ? risk : Math.round(risk))}.` : undefined}>
+                <Field label={`Stop-loss (${cur})`} value={f.sl} onChange={set('sl')} />
                 <div className="grid grid-cols-2">
-                    <Field label="Target 1 (₹)" value={f.t1} onChange={set('t1')} />
-                    <Field label="Target 2 (₹)" value={f.t2} onChange={set('t2')} />
+                    <Field label={`Target 1 (${cur})`} value={f.t1} onChange={set('t1')} />
+                    <Field label={`Target 2 (${cur})`} value={f.t2} onChange={set('t2')} />
                 </div>
                 <div className="px-4 pb-4">
                     <button onClick={fillRule} disabled={!(entry > 0)} className="text-xs font-semibold text-blue-600 dark:text-blue-400 disabled:text-gray-400">Fill with {slPct}% stop, 2R and 3R targets</button>
@@ -330,7 +339,7 @@ export function TradeForm() {
             {existing && (
                 <Group title="Exit" note="Leave the exit price empty while the trade is still open.">
                     <div className="grid grid-cols-2">
-                        <Field label="Exit price (₹)" value={f.exitPrice} onChange={set('exitPrice')} />
+                        <Field label={`Exit price (${cur})`} value={f.exitPrice} onChange={set('exitPrice')} />
                         <Field label="Exit date" type="date" value={f.exitDate} onChange={set('exitDate')} />
                     </div>
                 </Group>

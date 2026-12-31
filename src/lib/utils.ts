@@ -1,9 +1,7 @@
 import { clsx, type ClassValue } from 'clsx';
+import type { Market } from './market';
 
 export const cn = (...inputs: ClassValue[]) => clsx(inputs);
-
-export const inr = (n: number) =>
-    '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: n < 100 ? 2 : n < 10000 ? 1 : 0, minimumFractionDigits: n < 100 ? 2 : 0 });
 
 export const CAP_NAME = { L: 'Large', M: 'Mid', S: 'Small' } as const;
 
@@ -18,6 +16,7 @@ export const scanDate = (date: string) =>
 
 export type Sizing = { method: 'risk' | 'fixed'; capital: number; riskPct: number; maxPct: number; fixedAmt: number };
 export const DEFAULT_SIZING: Sizing = { method: 'risk', capital: 500000, riskPct: 1, maxPct: 25, fixedAmt: 50000 };
+export const DEFAULT_SIZING_US: Sizing = { method: 'risk', capital: 10000, riskPct: 1, maxPct: 25, fixedAmt: 1000 };
 
 /**
  * Shares to buy.
@@ -40,8 +39,9 @@ export function positionSize(entry: number, sl: number, z: Sizing) {
     return { qty, invested: qty * entry, atRisk: qty * risk, capped };
 }
 
-/** 500000 -> "5 lakh", 12000000 -> "1.2 crore" */
-export const inWords = (n: number) =>
+/** 500000 -> "5 lakh", 12000000 -> "1.2 crore"; in dollars 1200000 -> "1.2 million" */
+export const inWords = (n: number, m: Market = 'IN') =>
+    m === 'US' ? (n >= 1e6 ? `${+(n / 1e6).toFixed(2)} million` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)} thousand` : String(n)) :
     n >= 1e7 ? `${+(n / 1e7).toFixed(2)} crore` : n >= 1e5 ? `${+(n / 1e5).toFixed(2)} lakh` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)} thousand` : String(n);
 
 const SHORT: Record<string, string> = {
@@ -49,5 +49,6 @@ const SHORT: Record<string, string> = {
     'Information Technology': 'IT', 'Oil Gas & Consumable Fuels': 'Oil & Gas', 'Media Entertainment & Publication': 'Media',
     'Construction Materials': 'Cement', 'Consumer Durables': 'Durables', 'Consumer Services': 'Consumer', 'Capital Goods': 'Capital Goods',
     'Telecommunication': 'Telecom', 'Metals & Mining': 'Metals',
+    'Communication Services': 'Communication', 'Consumer Discretionary': 'Discretionary', 'Consumer Staples': 'Staples',
 };
 export const shortSector = (s: string) => SHORT[s] ?? s;
